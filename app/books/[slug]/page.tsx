@@ -18,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { JsonLd } from "@/components/json-ld";
 import { formatPrice, isTestBook, type Book } from "@/lib/books";
-import { getBook, getBooks } from "@/lib/catalog";
+import { getBook, getBookReviews, getBooks } from "@/lib/catalog";
 import { AUTHOR, bookLd, bookTitleLatin, breadcrumbLd } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -87,6 +87,7 @@ export default async function BookPage({ params }: PageProps<"/books/[slug]">) {
   const { slug } = await params;
   const book = await getBook(slug);
   if (!book) notFound();
+  const reviews = await getBookReviews(book.slug);
 
   return (
     // Tablets and up: the page is exactly one window tall and never scrolls. The left side
@@ -98,7 +99,7 @@ export default async function BookPage({ params }: PageProps<"/books/[slug]">) {
     <div className="flex flex-1 flex-col md:h-svh md:flex-none md:overflow-clip">
       <JsonLd
         data={[
-          bookLd(book),
+          bookLd(book, reviews),
           breadcrumbLd([
             { name: "Ezhupira", path: "/" },
             { name: book.title, path: `/books/${book.slug}` },

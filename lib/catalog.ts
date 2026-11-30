@@ -31,6 +31,25 @@ export async function getBook(slug: string) {
   return (await getBooks()).find((b) => b.slug === slug);
 }
 
+export type BookReviews = {
+  count: number;
+  average: number | null;
+  reviews: { name: string; rating: number; text: string; createdAt: string }[];
+};
+
+/** A book's approved reviews, for its structured data. Cached 5 minutes; null if the API is down. */
+export async function getBookReviews(slug: string): Promise<BookReviews | null> {
+  try {
+    const res = await fetch(`${API_URL}/reviews?book=${encodeURIComponent(slug)}`, {
+      next: { revalidate: 300, tags: ["reviews"] },
+      signal: AbortSignal.timeout(8000),
+    });
+    return res.ok ? ((await res.json()) as BookReviews) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The book currently open for pre-order, if any (the first upcoming one that's open). */
 export async function getPreorderBook() {
   return openPreorder(await getBooks());

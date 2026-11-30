@@ -1,6 +1,7 @@
 // Site-wide facts used by metadata, JSON-LD, the sitemap, robots and llms.txt.
 // Keep these accurate: search engines and AI answer engines quote them verbatim.
 import { isTestBook, type Book } from "@/lib/books";
+import type { BookReviews } from "@/lib/catalog";
 import { RELEASE_LABEL } from "@/lib/release";
 
 /** Production origin. Override with NEXT_PUBLIC_SITE_URL for preview deployments. */
@@ -97,7 +98,13 @@ export const personLd = {
   worksFor: { "@id": ORG_ID },
 };
 
-export function bookLd(book: Book) {
+/**
+ * A book as Book + Product. With approved reviews, it also carries the star rating and the
+ * latest reviews (aggregateRating, review), which Google can show as stars in results. They're
+ * left out while a book has none: rating markup without real reviews breaks Google's rules.
+ */
+export function bookLd(book: Book, reviews?: BookReviews | null) {
+  const rated = reviews && reviews.count > 0 && reviews.average != null ? reviews : null;
   const url = abs(`/books/${book.slug}`);
   const pages = book.details?.find((d) => d.label === "Pages")?.value;
   return {
@@ -128,6 +135,18 @@ export function bookLd(book: Book) {
             seller: book.publisher ? { "@type": "Organization", name: book.publisher.name } : { "@id": ORG_ID },
           }
         : undefined,
+    aggregateRating: rated
+      ? { "@type": "AggregateRating", ratingValue: rated.average, reviewCount: rated.count, bestRating: 5, worstRating: 1 }
+      : undefined,
+    review: rated
+      ? rated.reviews.slice(0, 10).map((r) => ({
+          "@type": "Review",
+          author: { "@type": "Person", name: r.name },
+          datePublished: r.createdAt.slice(0, 10),
+          reviewBody: r.text,
+          reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+        }))
+      : undefined,
   };
 }
 

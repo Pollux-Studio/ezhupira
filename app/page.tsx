@@ -98,7 +98,7 @@ export default async function HomePage() {
             name: "Books by Prasanth J",
             itemListElement: real.map((b, i) => ({ "@type": "ListItem", position: i + 1, url: abs(`/books/${b.slug}`) })),
           },
-          ...published.filter((b) => !isTestBook(b)).map(bookLd),
+          ...published.filter((b) => !isTestBook(b)).map((b) => bookLd(b)),
         ]}
       />
       <SiteHeader />

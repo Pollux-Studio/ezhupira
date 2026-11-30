@@ -1,8 +1,10 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
 
-// Private flows stay out of search; everything else, including AI answer engines, is welcome.
-const PRIVATE = ["/login", "/orders/", "/profile", "/books/*/preorder"];
+// Everything may be crawled, including by AI answer engines. Private pages (sign-in, profile,
+// orders, pre-order checkout) stay out of search with a `noindex` meta tag in their metadata.
+// They must NOT be disallowed here: a blocked page's noindex is never read, and Google then
+// indexes the bare URL from links to it ("Indexed, though blocked by robots.txt").
 
 // AI crawlers named explicitly so a future blanket rule can't shut them out by accident.
 const AI_BOTS = [
@@ -26,8 +28,8 @@ const AI_BOTS = [
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
-      { userAgent: "*", allow: "/", disallow: PRIVATE },
-      { userAgent: AI_BOTS, allow: ["/", "/llms.txt", "/llms-full.txt"], disallow: PRIVATE },
+      { userAgent: "*", allow: "/" },
+      { userAgent: AI_BOTS, allow: ["/", "/llms.txt", "/llms-full.txt"] },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,
