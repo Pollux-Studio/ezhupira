@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { CircleHelp, MessageSquarePlus } from "lucide-react";
 import { BookCover, BuyButton, MallikaiText, PublisherBadge } from "@/components/book/book-parts";
 import { HeroBackground } from "@/components/hero-background";
 import { HeroClock } from "@/components/hero-clock";
+import { Localized } from "@/components/localized-text";
+import { TamilText } from "@/components/tamil-text";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +17,9 @@ import { getBooks } from "@/lib/catalog";
 import { releaseLabel } from "@/lib/release";
 import { cn } from "@/lib/utils";
 import { JsonLd } from "@/components/json-ld";
-import { abs, bookLd } from "@/lib/site";
+import { abs, bookEnglish, bookLd } from "@/lib/site";
+import { MonoRupee } from "@/components/mono-rupee";
+import paraiLogo from "@/public/parai-logo.svg";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -22,6 +27,7 @@ export const metadata: Metadata = {
 
 function BookCard({ book }: { book: Book }) {
   const href = `/books/${book.slug}`;
+  const en = bookEnglish(book);
 
   // Cover on the left, details on the right (stacked on phones).
   return (
@@ -46,20 +52,34 @@ function BookCard({ book }: { book: Book }) {
           <div className="flex items-start justify-between gap-2">
             <CardTitle>
               <Link href={href} className="hover:underline">
-                <MallikaiText unicode={book.title} mallikai={book.titleMallikai} className="text-2xl leading-tight" />
+                <Localized
+                  ta={<MallikaiText unicode={book.title} mallikai={book.titleMallikai} className="text-2xl leading-tight" />}
+                  en={
+                    en.title ? (
+                      <span lang="en" className="text-xl leading-tight">{en.title}</span>
+                    ) : (
+                      <MallikaiText unicode={book.title} mallikai={book.titleMallikai} className="text-2xl leading-tight" />
+                    )
+                  }
+                />
               </Link>
             </CardTitle>
             <Badge variant="outline">{book.year}</Badge>
           </div>
           <p className="text-sm text-muted-foreground">
-            <MallikaiText unicode={book.author} mallikai={book.authorMallikai} className="text-lg" />
+            <Localized
+              ta={<MallikaiText unicode={book.author} mallikai={book.authorMallikai} className="text-lg" />}
+              en={<span lang="en">{en.author}</span>}
+            />
           </p>
           {book.publisher && <PublisherBadge publisher={book.publisher} />}
-          {/* Normal Tamil font; only the title and author use Mallikai. */}
-          <CardDescription className="line-clamp-3 text-sm leading-relaxed">{book.description}</CardDescription>
+          {/* Tamil in the normal Tamil font (only the title and author use Mallikai), or English. */}
+          <CardDescription className="line-clamp-3 text-sm leading-relaxed">
+            <Localized ta={book.description} en={en.description ? <span lang="en">{en.description}</span> : book.description} />
+          </CardDescription>
           {book.price && (
             <p className="pt-1 text-lg font-semibold">
-              {formatPrice({ ...book.price, note: undefined })}
+              <MonoRupee text={formatPrice({ ...book.price, note: undefined })} />
               {book.price.note && <span className="ml-1 text-xs font-normal text-muted-foreground">{book.price.note}</span>}
             </p>
           )}
@@ -111,17 +131,24 @@ export default async function HomePage() {
           {/* Solid backing so the text stays readable over the noise */}
           <div className="space-y-2 border bg-background px-6 py-4">
             <p className="text-sm font-medium text-primary">Next release</p>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Books by Prasanth</h1>
+            {/* The next book's logo; any other upcoming book falls back to the plain heading. */}
+            {upcoming?.slug === "parai-isai-kalaignan" ? (
+              <h1 className="py-2">
+                <Image src={paraiLogo} alt={upcoming.title} priority unoptimized className="mx-auto h-auto w-64 sm:w-80" />
+              </h1>
+            ) : (
+              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Books by Prasanth</h1>
+            )}
             <p className="text-muted-foreground">{release}</p>
           </div>
 
           <HeroClock target={upcoming?.releaseAt} />
 
-          {/* Inverted colours so the button stands out from the red noise. It pre-orders the
-              specific upcoming book; with none open yet, it just says so. */}
+          {/* Inverted colours so the button stands out from the red noise. It opens the upcoming
+              book's page, where the pre-order button is; with none open yet, it just says so. */}
           {preorder ? (
             <Link
-              href={`/books/${preorder.slug}/preorder`}
+              href={preorder.slug === "parai-isai-kalaignan" ? "/parai-isai-kalaignan" : `/books/${preorder.slug}`}
               className={cn(
                 buttonVariants({ size: "lg" }),
                 "h-11 bg-foreground px-8 text-base text-background hover:bg-foreground/90"
@@ -138,7 +165,9 @@ export default async function HomePage() {
 
         {/* Below the hero: the books, in a row. */}
         <main className="flex-1 space-y-4 py-12">
-          <h2 className="text-lg font-semibold">Books</h2>
+          <h2 className="text-lg font-semibold">
+            <Localized ta={<TamilText text="படைப்புகள்" className="font-normal" />} en="Books" />
+          </h2>
           <div className="grid items-start gap-4 lg:grid-cols-2">
             {listed.map((book) => (
               <BookCard key={book.slug} book={book} />

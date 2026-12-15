@@ -37,7 +37,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 
 export type User = { id: string; name: string; email: string; avatarSeed: string; role: "reader" | "admin" };
 
-export const ORDER_STATUSES = ["pending", "paid", "shipped", "delivered", "failed", "cancelled", "refunded"] as const;
+/** "reserved": a pre-order with nothing paid yet. */
+export const ORDER_STATUSES = ["reserved", "pending", "paid", "shipped", "delivered", "failed", "cancelled", "refunded"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export type Order = {
@@ -57,6 +58,17 @@ export type Order = {
   createdAt: string;
 };
 
+/** One pre-order of a book, as listed on the book's page. */
+export type Preorder = Pick<Order, "code" | "status" | "amount" | "item" | "customer"> & {
+  reservedAt: string;
+  /** Set once the book launched and the reader can pay. */
+  payOpenAt?: string;
+  /** Bought on another store (Amazon) instead of paid here. */
+  storeUrl?: string;
+  launchEmailSentAt?: string;
+  launchWhatsappSentAt?: string;
+};
+
 export type Stats = {
   revenue: number;
   paidOrders: number;
@@ -68,7 +80,23 @@ export type Stats = {
   openTickets: number;
 };
 
-export type Edition = { id: "hardcopy" | "ebook"; name: string; description?: string; price: number; needsAddress: boolean };
+/**
+ * Something readers can buy: a format (hardcopy / ebook), optionally in one language (a book can
+ * have a Tamil and an English edition). `id` is made by the API from the two ("hardcopy-english").
+ * An edition with `url` is sold elsewhere (e.g. Kindle on Amazon) and readers are sent there.
+ */
+export type Edition = {
+  id: string;
+  format: "hardcopy" | "ebook";
+  language?: string;
+  name: string;
+  description?: string;
+  price: number;
+  needsAddress: boolean;
+  /** Offered for pre-order while the book is upcoming. */
+  preorder?: boolean;
+  url?: string;
+};
 
 export type Book = {
   slug: string;
@@ -90,7 +118,12 @@ export type Book = {
   availability?: string;
   details?: { label: string; value: string; valueMallikai?: string }[];
   editions: Edition[];
+  /** Whether pre-orders are live right now (switched on and the start time has passed). */
   preorderOpen: boolean;
+  /** The admin's switch: on with a future preorderStartsAt means scheduled. */
+  preorderEnabled?: boolean;
+  /** When pre-orders start (ISO); empty = as soon as they're switched on. */
+  preorderStartsAt?: string | null;
   sortOrder: number;
   updatedAt?: string;
 };

@@ -25,10 +25,11 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* Inter for Latin; Tamil letters fall through to Noto Sans Tamil. */
-  --font-sans: var(--font-inter), var(--font-noto-tamil), sans-serif;
+  /* JetBrains Mono for Latin; Tamil letters fall through to Noto Sans Tamil. It has no ₹, so
+     prices draw that sign in Geist Mono (components/mono-rupee.tsx). */
+  --font-sans: var(--font-jetbrains), var(--font-noto-tamil), monospace;
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-inter), var(--font-noto-tamil), sans-serif;
+  --font-heading: var(--font-jetbrains), var(--font-noto-tamil), monospace;
   --font-mallikai: "Mallikai", var(--font-mallikai-next), sans-serif;
   --font-devadas: "JF Devadas", serif;
   --color-sidebar-ring: var(--sidebar-ring);

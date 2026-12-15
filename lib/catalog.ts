@@ -2,7 +2,7 @@
 // tagged "books" so an admin edit can refresh it at once (app/api/revalidate). If the API
 // can't be reached, the built-in copy in lib/books.ts is used so pages still render.
 import { API_URL } from "@/lib/api";
-import { fallbackBooks, nextUpcoming, openPreorder, sellsHere, type Book } from "@/lib/books";
+import { fallbackBooks, nextUpcoming, openPreorder, sellsHere, soldHere, type Book } from "@/lib/books";
 
 export async function getBooks(): Promise<Book[]> {
   try {
@@ -22,7 +22,7 @@ export async function getBooks(): Promise<Book[]> {
  */
 function withEditionPrice(book: Book): Book {
   if (book.price || !sellsHere(book)) return book;
-  const prices = book.editions!.map((e) => e.price).filter((p) => p > 0);
+  const prices = book.editions!.filter(soldHere).map((e) => e.price);
   const amount = Math.min(...prices);
   return { ...book, price: { amount, currency: "INR", note: prices.some((p) => p > amount) ? "onwards" : undefined } };
 }

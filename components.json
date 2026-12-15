@@ -29,6 +29,7 @@
     "@svgl": "https://svgl.app/r/{name}.json",
     "@ogimagecn": "https://ogimagecn.vercel.app/r/{name}.json",
     "@flagcn": "https://flagcn.dev/r/{name}.json",
-    "@remocn": "https://www.remocn.dev/r/{name}.json"
+    "@remocn": "https://www.remocn.dev/r/{name}.json",
+    "@tweenly": "https://trytweenly.vercel.app/r/{name}.json"
   }
 }

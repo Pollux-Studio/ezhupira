@@ -68,19 +68,21 @@ function layout(title: string, body: string, { signed = true }: { signed?: boole
 function orderSummary(order: OrderDoc) {
   const a = order.shippingAddress;
   const address = a?.line1 ? [a.line1, a.line2, a.city, a.state, a.pincode].filter(Boolean).map(esc).join(", ") : "";
+  // A pre-order shows no amount until there's something to pay here.
+  const total = order.status !== "reserved" || (!!order.payOpenAt && !order.storeUrl);
   const row = (label: string, value: string, last = false) =>
     `<tr><td style="padding:10px 14px;color:${MUTED};white-space:nowrap;vertical-align:top;${last ? "" : `border-bottom:1px solid ${LINE};`}">${label}</td>` +
     `<td style="padding:10px 14px;text-align:right;${last ? "" : `border-bottom:1px solid ${LINE};`}">${value}</td></tr>`;
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0;border:1px dashed #D9D2C3;border-radius:6px;font-size:14px;background:#FCFAF6">
     ${row("Order ID", `<span style="font-family:Consolas,Menlo,monospace;font-weight:600">${esc(order.code)}</span>`)}
-    ${row("Book", `${esc(order.item?.title)}<br><span style="color:${MUTED}">${esc(order.item?.edition)}</span>`)}
-    ${address ? row("Ship to", address) : ""}
-    ${row("Total", `<strong style="font-size:16px">${rupees(order.amount)}</strong>`, true)}
+    ${row("Book", `${esc(order.item?.title)}<br><span style="color:${MUTED}">${esc(order.item?.edition)}</span>`, !address && !total)}
+    ${address ? row("Ship to", address, !total) : ""}
+    ${total ? row("Total", `<strong style="font-size:16px">${rupees(order.amount)}</strong>`, true) : ""}
   </table>`;
 }
 
-const trackLink = (order: OrderDoc) =>
-  `<p style="margin:0 0 8px"><a href="${env.SITE_URL}/orders/${encodeURIComponent(order.code)}" style="display:inline-block;background:${RED};color:#FFFFFF;text-decoration:none;font-weight:600;padding:11px 20px;border-radius:6px">View your order</a></p>`;
+const trackLink = (order: OrderDoc, label = "View your order") =>
+  `<p style="margin:0 0 8px"><a href="${env.SITE_URL}/orders/${encodeURIComponent(order.code)}" style="display:inline-block;background:${RED};color:#FFFFFF;text-decoration:none;font-weight:600;padding:11px 20px;border-radius:6px">${esc(label)}</a></p>`;
 
 async function send(to: string, subject: string, html: string) {
   const { error } = await resend.emails.send({ from: env.MAIL_FROM, to, subject, html });
@@ -99,6 +101,57 @@ export async function sendOrderConfirmation(order: OrderDoc) {
   if (env.MAIL_ADMIN) {
     await send(env.MAIL_ADMIN, `New order ${order.code} · ${rupees(order.amount)}`, layout("New paid order", orderSummary(order), { signed: false }));
   }
+}
+
+/**
+ * The reader's own stamp (drawn by the website at /s/<token>/stamp.png), linked to the page where
+ * they can share it. On a cream panel so its white perforated edge shows.
+ */
+function stamp(order: OrderDoc) {
+  if (!order.stampToken) return "";
+  const path = `/s/${encodeURIComponent(order.stampToken)}`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 0"><tr><td align="center" style="background:#F3E3C3;border-radius:6px;padding:24px 16px 18px">
+    <a href="${env.SITE_URL}${path}" style="text-decoration:none;color:${INK}">
+      <img src="${ASSETS}${path}/stamp.png" width="260" height="260" alt="Your pre-order stamp: Kalaimagal playing the parai" style="display:block;width:260px;max-width:100%;height:auto;border:0">
+      <span style="display:block;margin-top:14px;font-size:14px;font-weight:600">Your pre-order stamp. <span style="color:${RED};text-decoration:underline">Share it to your story</span></span>
+    </a>
+  </td></tr></table>`;
+}
+
+/** The reader's pre-order email (separate so it can be previewed without sending). */
+export const reservationHtml = (order: OrderDoc) =>
+  layout(
+    `Thank you, ${order.customer.name}!`,
+    `<p style="margin:0">Your pre-order is placed, and there is nothing to pay now. When the book launches, I'll write to you by email and WhatsApp with the link to get your copy.</p>${stamp(order)}${orderSummary(order)}${trackLink(order, "View your pre-order")}`,
+  );
+
+/** A pre-order was placed: nothing paid yet. To the reader, and a heads-up to you. */
+export async function sendReservationConfirmation(order: OrderDoc) {
+  await send(order.customer.email, `Pre-order placed · ${order.code}`, reservationHtml(order));
+  if (env.MAIL_ADMIN) {
+    await send(env.MAIL_ADMIN, `New pre-order ${order.code}`, layout("New pre-order (not paid yet)", orderSummary(order), { signed: false }));
+  }
+}
+
+/** The book is out: the payment link for a pre-order, or the store's link for an edition sold there. */
+export async function sendLaunchEmail(order: OrderDoc) {
+  if (order.storeUrl) {
+    const button = `<p style="margin:0 0 8px"><a href="${esc(order.storeUrl)}" style="display:inline-block;background:${RED};color:#FFFFFF;text-decoration:none;font-weight:600;padding:11px 20px;border-radius:6px">Get your copy</a></p>`;
+    await send(
+      order.customer.email,
+      `Your pre-ordered book is out · ${order.code}`,
+      layout("The book is here!", `<p style="margin:0">Dear ${esc(order.customer.name)}, the book you pre-ordered has launched. You can get your copy now.</p>${orderSummary(order)}${button}`),
+    );
+    return;
+  }
+  await send(
+    order.customer.email,
+    `Your pre-ordered book is out · ${order.code}`,
+    layout(
+      "The book is here!",
+      `<p style="margin:0">Dear ${esc(order.customer.name)}, the book you pre-ordered has launched. Complete your payment and your copy will be on its way.</p>${orderSummary(order)}${trackLink(order, `Pay ${rupees(order.amount)}`)}`,
+    ),
+  );
 }
 
 export async function sendStatusUpdate(order: OrderDoc, note?: string) {

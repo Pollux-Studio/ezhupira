@@ -26,12 +26,48 @@ export type BookRecord = {
   highlights?: Maybe<string[]>;
   availability?: Maybe<string>;
   details?: Maybe<{ label?: Maybe<string>; value?: Maybe<string>; valueMallikai?: Maybe<string> }[]>;
-  editions?: Maybe<{ id: string; name: string; description?: Maybe<string>; price?: Maybe<number>; needsAddress?: Maybe<boolean> }[]>;
+  editions?: Maybe<EditionRecord[]>;
   preorderOpen?: Maybe<boolean>;
+  preorderStartsAt?: Maybe<Date>;
   sortOrder?: Maybe<number>;
   createdAt?: Date;
   updatedAt?: Date;
 };
+
+export type EditionRecord = {
+  id: string;
+  format?: Maybe<string>;
+  language?: Maybe<string>;
+  name: string;
+  description?: Maybe<string>;
+  price?: Maybe<number>;
+  needsAddress?: Maybe<boolean>;
+  preorder?: Maybe<boolean>;
+  url?: Maybe<string>;
+};
+
+/** Hardcopy or ebook; older editions have no format field, so it's read from the id. */
+export const editionFormat = (e: Pick<EditionRecord, "id" | "format">) =>
+  (e.format ?? (e.id.startsWith("ebook") ? "ebook" : "hardcopy")) as "hardcopy" | "ebook";
+
+/** Bought through Ezhupira's own checkout: priced, and not sold elsewhere. */
+export const sellsHere = (e: EditionRecord) => (e.price ?? 0) > 0 && !e.url;
+
+/**
+ * Can this edition be ordered here? While the book is upcoming: the editions ticked for pre-order
+ * in the admin (nothing is paid, so they need no price). Once published: the priced ones.
+ */
+export const canOrder = (book: Pick<BookRecord, "status">, e: EditionRecord) =>
+  isPreorder(book) ? !!e.preorder && !e.url : sellsHere(e);
+
+/** Upcoming books take pre-orders (pay at launch); published ones are paid for right away. */
+export const isPreorder = (book: Pick<BookRecord, "status">) => book.status === "upcoming";
+
+/** An edition's id from its format and language: "hardcopy", "ebook-english"... */
+export function editionId(format: string, language?: Maybe<string>) {
+  const lang = (language ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return lang ? `${format}-${lang}` : format;
+}
 
 /** What was on the website before books moved into the database. Inserted once, on first start. */
 const SEED = [
@@ -71,6 +107,19 @@ const SEED = [
   },
 ];
 
+/**
+ * Pre-orders are live when the admin has switched them on, the start time (if any) has passed,
+ * and at least one edition can be ordered here. The switch on with a future start time means
+ * "scheduled".
+ */
+export function preorderLive(b: Pick<BookRecord, "status" | "preorderOpen" | "preorderStartsAt" | "editions">, now = Date.now()) {
+  return (
+    !!b.preorderOpen &&
+    (!b.preorderStartsAt || new Date(b.preorderStartsAt).getTime() <= now) &&
+    !!b.editions?.some((e) => canOrder(b, e))
+  );
+}
+
 /** Fills the Mallikai key-code fields from the Unicode text (null where it can't convert). */
 export function withMallikai<T extends Partial<BookRecord>>(data: T): T {
   const out: Record<string, unknown> = { ...data };
@@ -83,10 +132,47 @@ export function withMallikai<T extends Partial<BookRecord>>(data: T): T {
   return out as T;
 }
 
+const HARDCOPY = "Printed book, shipped to your address on release day.";
+const KINDLE = "Kindle ebook on Amazon.";
+
+/**
+ * The upcoming book on the website's announcement page (/parai-isai-kalaignan): one book with a
+ * Tamil and an English edition, each as a hardcopy (our checkout) and a Kindle ebook (Amazon,
+ * once its link is set). Added once if missing, closed and unpriced; set prices, the Amazon links
+ * and the pre-order start time in the admin. Never overwrites a book that already exists.
+ */
+const ANNOUNCED = [
+  {
+    slug: "parai-isai-kalaignan",
+    title: "பறை இசைக் கலைஞன்",
+    author: "பிரசாந்த்.ஜெ",
+    description:
+      "பறையின் ஒலியை எல்லோரும் கேட்கிறார்கள். அதை இசைக்கும் மனிதனை யாரும் பார்ப்பதில்லை. பறை வளர்ந்ததா? கலைஞன் வாழ்ந்தானா?",
+    year: "2027",
+    status: "upcoming",
+    releaseAt: new Date("2027-01-01T08:00:00+05:30"),
+    cover: "/kalaimagal.jpg",
+    editions: [
+      { id: "hardcopy-tamil", format: "hardcopy", language: "Tamil", name: "Hardcopy · Tamil", description: HARDCOPY, price: 0, needsAddress: true, preorder: true },
+      { id: "hardcopy-english", format: "hardcopy", language: "English", name: "Hardcopy · English", description: HARDCOPY, price: 0, needsAddress: true },
+      { id: "ebook-tamil", format: "ebook", language: "Tamil", name: "Ebook · Tamil", description: KINDLE, price: 0, needsAddress: false, preorder: true },
+      { id: "ebook-english", format: "ebook", language: "English", name: "Ebook · English", description: KINDLE, price: 0, needsAddress: false },
+    ],
+    preorderOpen: false,
+    sortOrder: 0,
+  },
+];
+
 export async function seedBooks() {
-  if (await Book.estimatedDocumentCount()) return;
-  await Book.insertMany(SEED.map((b) => withMallikai(b as Partial<BookRecord>)));
-  console.log(`Seeded ${SEED.length} book(s)`);
+  if (!(await Book.estimatedDocumentCount())) {
+    await Book.insertMany(SEED.map((b) => withMallikai(b as Partial<BookRecord>)));
+    console.log(`Seeded ${SEED.length} book(s)`);
+  }
+  for (const book of ANNOUNCED) {
+    if (await Book.exists({ slug: book.slug })) continue;
+    await Book.create(withMallikai(book as Partial<BookRecord>) as Record<string, unknown>);
+    console.log(`Added upcoming book ${book.slug}`);
+  }
 }
 
 /** The website's Book shape (lib/books.ts there). Nulls become undefined. */
@@ -116,12 +202,18 @@ export function publicBook(b: BookRecord) {
       : undefined,
     editions: (b.editions ?? []).map((e) => ({
       id: e.id,
+      format: editionFormat(e),
+      language: opt(e.language),
       name: e.name,
       description: opt(e.description),
       price: e.price ?? 0,
       needsAddress: !!e.needsAddress,
+      preorder: !!e.preorder,
+      url: opt(e.url),
     })),
-    preorderOpen: !!b.preorderOpen,
+    preorderOpen: preorderLive(b),
+    /** Set while pre-orders are scheduled for a later time, so the site can say when they open. */
+    preorderStartsAt: b.preorderOpen && !preorderLive(b) ? opt(b.preorderStartsAt) : undefined,
   };
 }
 
@@ -136,10 +228,10 @@ export async function isKnownBook(slug: string) {
   return !!(await Book.exists({ slug, status: { $ne: "hidden" } }));
 }
 
-/** A purchasable edition: only when the book is open for orders and the edition is priced. */
+/** An edition that can be ordered: only when the book is open for orders and the edition is sold here. */
 export async function findEdition(bookSlug: string, editionId: string) {
   const book = (await Book.findOne({ slug: bookSlug }).lean()) as unknown as BookRecord | null;
   const edition = book?.editions?.find((e) => e.id === editionId);
-  if (!book || !edition || !book.preorderOpen || book.status === "hidden" || !((edition.price ?? 0) > 0)) return null;
+  if (!book || !edition || !preorderLive(book) || book.status === "hidden" || !canOrder(book, edition)) return null;
   return { book, edition: { ...edition, price: edition.price ?? 0, needsAddress: !!edition.needsAddress } };
 }

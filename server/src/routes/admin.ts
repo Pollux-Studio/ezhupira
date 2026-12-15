@@ -4,9 +4,10 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { requireAdmin, requireAuth } from "../lib/auth.js";
-import { publicBook, withMallikai, type BookRecord } from "../lib/books.js";
+import { editionId, publicBook, withMallikai, type BookRecord } from "../lib/books.js";
 import { getOrder, getPayments } from "../lib/cashfree.js";
 import { sendStatusUpdate, sendTicketReply } from "../lib/mail.js";
+import { openPayments, sendLaunchEmails } from "../lib/launch.js";
 import { cashfreeRef, syncFromCashfree } from "../lib/orders.js";
 import { revalidateWebsite } from "../lib/revalidate.js";
 import { BOOK_STATUSES, Book, ORDER_STATUSES, Order, Review, TICKET_STATUSES, Ticket, User, type OrderDoc } from "../models.js";
@@ -86,8 +87,10 @@ adminRouter.get("/orders/:code", async (req, res) => {
 /** Live payment attempts from Cashfree for one order (method, status, amount, time). */
 adminRouter.get("/orders/:code/payments", async (req, res) => {
   const code = String(req.params.code).toUpperCase();
-  const order = await Order.findOne({ code }, { code: 1, cashfree: 1 }).lean();
+  const order = await Order.findOne({ code }, { code: 1, cashfree: 1, status: 1 }).lean();
   if (!order) return res.status(404).json({ error: "Order not found." });
+  // A pre-order nobody has tried to pay for isn't at Cashfree at all.
+  if (order.status === "reserved" && !order.cashfree?.ref) return res.json({ orderStatus: "not started", payments: [] });
   const ref = cashfreeRef(order as OrderDoc);
   try {
     const [cfOrder, payments] = await Promise.all([getOrder(ref), getPayments(ref)]);
@@ -142,13 +145,19 @@ adminRouter.get("/payments", async (_req, res) => {
 
 // ------------------------------------------------------------------ books ---
 
-const editionSchema = z.object({
-  id: z.enum(["hardcopy", "ebook"]),
-  name: z.string().trim().min(1).max(60),
-  description: z.string().trim().max(300).optional(),
-  price: z.number().min(0).max(100000),
-  needsAddress: z.boolean(),
-});
+// The id isn't sent: it's made from the format and language ("hardcopy", "ebook-english").
+const editionSchema = z
+  .object({
+    format: z.enum(["hardcopy", "ebook"]),
+    language: z.string().trim().max(40).optional(),
+    name: z.string().trim().min(1).max(60),
+    description: z.string().trim().max(300).optional(),
+    price: z.number().min(0).max(100000),
+    needsAddress: z.boolean(),
+    preorder: z.boolean().default(false),
+    url: z.union([z.literal(""), z.string().trim().url("Store links must be full URLs, e.g. https://www.amazon.in/...").max(1000)]).optional(),
+  })
+  .transform((e) => ({ ...e, id: editionId(e.format, e.language), language: e.language || undefined, url: e.url || undefined }));
 
 const bookFields = {
   title: z.string().trim().min(1).max(200),
@@ -166,22 +175,39 @@ const bookFields = {
   highlights: z.array(z.string().trim().max(80)).max(12),
   availability: z.string().trim().max(200),
   details: z.array(z.object({ label: z.string().trim().max(60), value: z.string().trim().max(300) })).max(20),
-  editions: z.array(editionSchema).max(2),
+  editions: z
+    .array(editionSchema)
+    .max(8)
+    .refine((list) => new Set(list.map((e) => e.id)).size === list.length, "Two editions have the same format and language."),
   preorderOpen: z.boolean(),
+  preorderStartsAt: z.coerce.date().nullable(),
   sortOrder: z.number().int(),
 };
+
+/**
+ * A book for the admin: the public shape plus the raw pre-order switch and start time
+ * (`preorderOpen` there is whether pre-orders are live right now).
+ */
+const adminBook = (b: BookRecord) => ({
+  ...publicBook(b),
+  sortOrder: b.sortOrder ?? 0,
+  displayPrice: b.displayPrice ?? null,
+  preorderEnabled: !!b.preorderOpen,
+  preorderStartsAt: b.preorderStartsAt ?? null,
+  updatedAt: b.updatedAt,
+});
 
 /** Every book, including hidden ones, with all editable fields. */
 adminRouter.get("/books", async (_req, res) => {
   const books = (await Book.find().sort({ sortOrder: 1, createdAt: 1 }).lean()) as unknown as BookRecord[];
-  res.json({ books: books.map((b) => ({ ...publicBook(b), sortOrder: b.sortOrder ?? 0, displayPrice: b.displayPrice ?? null, updatedAt: b.updatedAt })) });
+  res.json({ books: books.map(adminBook) });
 });
 
 /** Add a book (usually an upcoming one). The slug is its URL: /books/<slug>. */
 adminRouter.post("/books", async (req, res) => {
   const body = z
     .object({ slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and dashes, e.g. kadal-kavithai"), ...bookFields })
-    .partial({ description: true, year: true, releaseAt: true, displayPrice: true, cover: true, publisher: true, buyUrl: true, buyLabel: true, preview: true, highlights: true, availability: true, details: true, editions: true, preorderOpen: true, sortOrder: true })
+    .partial({ description: true, year: true, releaseAt: true, displayPrice: true, cover: true, publisher: true, buyUrl: true, buyLabel: true, preview: true, highlights: true, availability: true, details: true, editions: true, preorderOpen: true, preorderStartsAt: true, sortOrder: true })
     .safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: body.error.issues[0]?.message ?? "Invalid book." });
   if (await Book.exists({ slug: body.data.slug })) return res.status(409).json({ error: "A book with that slug already exists." });
@@ -189,7 +215,7 @@ adminRouter.post("/books", async (req, res) => {
   const book = new Book(withMallikai(body.data as Partial<BookRecord>) as Record<string, unknown>);
   await book.save();
   await revalidateWebsite();
-  res.status(201).json({ book: publicBook(book.toObject() as unknown as BookRecord) });
+  res.status(201).json({ book: adminBook(book.toObject() as unknown as BookRecord) });
 });
 
 /** Edit any content field. The slug can't change (it's the book's URL and order history key). */
@@ -198,20 +224,56 @@ adminRouter.patch("/books/:slug", async (req, res) => {
   if (!body.success) return res.status(400).json({ error: body.error.issues[0]?.message ?? "Invalid change." });
   const data = body.data;
 
-  if (data.preorderOpen && data.editions === undefined) {
-    const current = await Book.findOne({ slug: String(req.params.slug) }, { editions: 1 }).lean();
-    if (!current?.editions?.some((e) => (e.price ?? 0) > 0)) {
-      return res.status(400).json({ error: "Add at least one edition with a price before opening pre-orders." });
-    }
-  }
-  if (data.preorderOpen && data.editions && !data.editions.some((e) => e.price > 0)) {
-    return res.status(400).json({ error: "Add at least one edition with a price before opening pre-orders." });
-  }
+  // Pre-orders can be switched on (now or from a start time) before any price is set: nothing is
+  // paid until launch.
 
   const book = await Book.findOneAndUpdate({ slug: String(req.params.slug) }, { $set: withMallikai(data as Partial<BookRecord>) }, { new: true, runValidators: true }).lean();
   if (!book) return res.status(404).json({ error: "Book not found." });
   await revalidateWebsite();
-  res.json({ book: publicBook(book as unknown as BookRecord) });
+  res.json({ book: adminBook(book as unknown as BookRecord) });
+});
+
+// ------------------------------------------------------------- pre-orders ---
+
+/** Everyone who pre-ordered a book, newest first, with what they've been sent and whether they paid. */
+adminRouter.get("/books/:slug/preorders", async (req, res) => {
+  const preorders = await Order.find()
+    .where("bookSlug")
+    .equals(String(req.params.slug))
+    .where("reservedAt")
+    .exists(true)
+    .select({ code: 1, status: 1, amount: 1, item: 1, customer: 1, reservedAt: 1, payOpenAt: 1, storeUrl: 1, launchEmailSentAt: 1, launchWhatsappSentAt: 1 })
+    .sort({ reservedAt: -1 })
+    .lean();
+  res.json({ preorders });
+});
+
+/**
+ * The book has launched: let everyone who pre-ordered pay, and email them the link. Safe to press
+ * again: it only reaches people who haven't been emailed yet.
+ */
+adminRouter.post("/books/:slug/launch", async (req, res) => {
+  const book = (await Book.findOne({ slug: String(req.params.slug) }).lean()) as unknown as BookRecord | null;
+  if (!book) return res.status(404).json({ error: "Book not found." });
+  if (book.status !== "published") return res.status(409).json({ error: "Set the book's status to Published and save before asking readers to pay." });
+  const problem = await openPayments(book);
+  if (problem) return res.status(409).json({ error: problem });
+  // Sent in the background, one by one: a long list takes minutes.
+  sendLaunchEmails(book.slug).catch((err) => console.error(`Launch emails for ${book.slug} stopped:`, err));
+  res.json({ ok: true });
+});
+
+/** Tick (or untick) "WhatsApp sent" for a pre-order; you send the message yourself from the admin. */
+adminRouter.patch("/orders/:code/whatsapp", async (req, res) => {
+  const body = z.object({ sent: z.boolean() }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Send { sent: true|false }." });
+  const order = await Order.findOneAndUpdate(
+    { code: String(req.params.code).toUpperCase() },
+    body.data.sent ? { $set: { launchWhatsappSentAt: new Date() } } : { $unset: { launchWhatsappSentAt: 1 } },
+    { new: true },
+  );
+  if (!order) return res.status(404).json({ error: "Order not found." });
+  res.json({ ok: true });
 });
 
 // ---------------------------------------------------------------- reviews ---

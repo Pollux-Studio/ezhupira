@@ -65,7 +65,8 @@ export type MyReview = {
 /** A book on the reader's shelf marked as read. */
 export type ReadBook = { bookSlug: string; readAt: string };
 
-export type OrderStatus = "pending" | "paid" | "failed" | "cancelled" | "shipped" | "delivered" | "refunded";
+/** "reserved": a pre-order with nothing paid yet. */
+export type OrderStatus = "reserved" | "pending" | "paid" | "failed" | "cancelled" | "shipped" | "delivered" | "refunded";
 
 export type OrderEvent = { status: OrderStatus; note?: string; at: string };
 
@@ -73,6 +74,7 @@ export type Order = {
   code: string;
   status: OrderStatus;
   bookSlug?: string;
+  editionId?: string;
   item: { title: string; edition: string };
   amount: number;
   currency: string;
@@ -83,6 +85,12 @@ export type Order = {
   paidAt?: string;
   /** For unpaid orders: the last payment attempt failed, or is still processing at the bank. */
   payment?: "failed" | "processing";
+  /** Pre-orders: the book is out and this can be paid for now. */
+  payOpen?: boolean;
+  /** The book is out and this edition is bought on another store (Amazon), not paid here. */
+  storeUrl?: string;
+  /** Pre-orders: the reader's stamp is at /s/<token>. */
+  stampToken?: string;
 };
 
 /** An entry in the reader's address book (/me/addresses). */
@@ -99,15 +107,18 @@ export type SavedAddress = {
 };
 export type AddressInput = Omit<SavedAddress, "id" | "isDefault">;
 
-export type CatalogEdition = { id: "hardcopy" | "ebook"; name: string; price: number; needsAddress: boolean };
+export type CatalogEdition = { id: string; format?: "hardcopy" | "ebook"; language?: string; name: string; description?: string; price: number; needsAddress: boolean };
 export type Catalog = {
   cashfreeMode: "sandbox" | "production";
-  books: { slug: string; title: string; onSale: boolean; editions: CatalogEdition[] }[];
+  books: { slug: string; title: string; onSale: boolean; payLater?: boolean; editions: CatalogEdition[] }[];
 };
 
 export type CheckoutSession = { code: string; paymentSessionId: string; cashfreeMode: "sandbox" | "production" };
+/** What placing an order returns: a payment to open, or a pre-order that's already done. */
+export type PlacedOrder = CheckoutSession | { code: string; reserved: true };
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
+  reserved: "Pre-ordered",
   pending: "Awaiting payment",
   paid: "Confirmed",
   failed: "Payment failed",

@@ -8,7 +8,9 @@ const date = (iso: string) =>
  * Order status badge. Pass `payment` (from an unpaid order) so a failed attempt reads
  * "Payment failed" rather than "Awaiting payment"; the order itself stays open for a retry.
  */
-export function StatusBadge({ status, payment }: { status: OrderStatus; payment?: Order["payment"] }) {
+export function StatusBadge({ status, payment, payOpen, storeUrl }: { status: OrderStatus } & Pick<Order, "payment" | "payOpen" | "storeUrl">) {
+  if (status === "reserved" && storeUrl) return <Badge>Out now</Badge>;
+  if (status === "reserved" && payOpen) return <Badge variant="outline">Ready to pay</Badge>;
   if (status === "pending" && payment === "failed") return <Badge variant="destructive">Payment failed</Badge>;
   if (status === "pending" && payment === "processing") return <Badge variant="outline">Processing</Badge>;
   const variant = status === "failed" || status === "cancelled" ? "destructive" : status === "pending" ? "outline" : "default";

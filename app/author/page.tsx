@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { AnimatedSignature } from "@/components/animated-signature";
 import { AuthorBio } from "@/components/author-bio";
-import { LocalizedText } from "@/components/localized-text";
+import { Localized, LocalizedText } from "@/components/localized-text";
 import { MallikaiText } from "@/components/book/book-parts";
 import { HeroBackground } from "@/components/hero-background";
 import { SiteFooter } from "@/components/site-footer";
@@ -71,7 +71,7 @@ export default function AuthorPage() {
               </p>
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <h1 className="text-4xl leading-tight sm:text-5xl">
-                  <MallikaiText unicode="பிரசாந்த்.ஜெ" mallikai="gpurhe;j;.n[" />
+                  <Localized ta={<MallikaiText unicode={AUTHOR.nameTa} mallikai="gpurhe;j;.n[" />} en={<span lang="en">{AUTHOR.name}</span>} />
                 </h1>
                 {/* Social links, at the end of the name row */}
                 <ul aria-label="Social media" className="flex items-center gap-2">

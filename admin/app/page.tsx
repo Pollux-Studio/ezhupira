@@ -40,9 +40,10 @@ export default function Overview() {
     <>
       <PageHeader title="Overview" description="Sales, orders and what needs your attention." />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         <Tile label="Revenue" value={inr(stats.revenue)} note="paid, shipped and delivered" href="/payments" />
         <Tile label="Paid orders" value={stats.paidOrders} href="/orders?status=paid" />
+        <Tile label="Pre-orders" value={stats.byStatus.reserved ?? 0} note="reserved, not paid yet" href="/orders?status=reserved" />
         <Tile label="Awaiting payment" value={stats.byStatus.pending ?? 0} href="/orders?status=pending" />
         <Tile label="Reviews to approve" value={stats.pendingReviews} href="/reviews" />
         <Tile label="Open support tickets" value={stats.openTickets} href="/support" />

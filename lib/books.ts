@@ -27,9 +27,11 @@ export type Book = {
   /** Release moment for upcoming books (ISO date), set in the admin. */
   releaseAt?: string;
   /** Editions sold through Ezhupira's own checkout, with prices (from the API). */
-  editions?: { id: "hardcopy" | "ebook"; name: string; description?: string; price: number; needsAddress: boolean }[];
+  editions?: BookEdition[];
   /** Open for pre-orders through Ezhupira (from the API). */
   preorderOpen?: boolean;
+  /** Set while pre-orders are scheduled to open later (ISO date), set in the admin. */
+  preorderStartsAt?: string;
   /** Cover image in /public, 5:8 portrait. */
   cover?: string;
   publisher?: Publisher;
@@ -100,8 +102,34 @@ export const fallbackBooks: Book[] = [
   },
 ];
 
-/** Sold through Ezhupira's own checkout (open, with at least one priced edition). */
-export const sellsHere = (book: Book) => !!book.preorderOpen && !!book.editions?.some((e) => e.price > 0);
+/**
+ * Something readers can buy: a format, optionally in one language ("hardcopy-english"). One with
+ * `url` is sold elsewhere (e.g. the Kindle ebook on Amazon).
+ */
+export type BookEdition = {
+  id: string;
+  format?: "hardcopy" | "ebook";
+  language?: string;
+  name: string;
+  description?: string;
+  price: number;
+  needsAddress: boolean;
+  /** Offered for pre-order while the book is upcoming (set in the admin). */
+  preorder?: boolean;
+  url?: string;
+};
+
+/** Bought through Ezhupira's own checkout (priced, not sold elsewhere). */
+export const soldHere = (e: BookEdition) => e.price > 0 && !e.url;
+
+/**
+ * Can this edition be ordered here? While the book is upcoming: the ones offered for pre-order
+ * (nothing is paid, so no price is needed). Once published: the priced ones. (The API decides; this matches canOrder in server/src/lib/books.ts.)
+ */
+export const canOrder = (book: Book, e: BookEdition) => (book.status === "upcoming" ? !!e.preorder && !e.url : soldHere(e));
+
+/** Sold through Ezhupira's own checkout (open, with at least one edition priced here). */
+export const sellsHere = (book: Book) => !!book.preorderOpen && !!book.editions?.some(soldHere);
 
 /** Dummy products for testing payments (slug starts with "test-"); kept out of search and the FAQ. */
 export const isTestBook = (book: Pick<Book, "slug">) => book.slug.startsWith("test-");

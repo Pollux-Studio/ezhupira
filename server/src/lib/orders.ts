@@ -12,6 +12,9 @@ export const cashfreeRef = (order: Pick<OrderDoc, "code" | "cashfree">) => order
 /** A fresh, unique Cashfree order_id for a new order. */
 export const newCashfreeRef = (code: string) => `${code}-${randomBytes(4).toString("hex")}`;
 
+/** A new stamp link token: 8 URL-safe characters, unguessable (see stampToken in models.ts). */
+export const newStampToken = () => randomBytes(6).toString("base64url");
+
 export async function syncFromCashfree(order: OrderDoc): Promise<OrderDoc> {
   if (order.status !== "pending") return order;
 
@@ -51,9 +54,12 @@ export async function syncFromCashfree(order: OrderDoc): Promise<OrderDoc> {
   }
 
   if (cf.order_status === "EXPIRED" || cf.order_status === "TERMINATED") {
+    // A pre-order isn't lost when a payment window runs out: it goes back to "reserved", and the
+    // reader can start a new payment.
+    const status = order.reservedAt ? "reserved" : "cancelled";
     return ((await Order.findOneAndUpdate(
-      { _id: order._id, status: "pending" },
-      { $set: { status: "cancelled" }, $push: { events: { status: "cancelled", note: "Payment window expired" } } },
+      { _id: order._id, status: "pending", "cashfree.ref": order.cashfree?.ref ?? null },
+      { $set: { status }, $push: { events: { status, note: "Payment window expired" } } },
       { new: true },
     )) ?? order) as OrderDoc;
   }
@@ -116,6 +122,7 @@ export function ownerView(order: OrderDoc) {
     code: order.code,
     status: order.status,
     bookSlug: order.bookSlug,
+    editionId: order.editionId,
     item: order.item,
     amount: order.amount,
     currency: order.currency,
@@ -124,6 +131,12 @@ export function ownerView(order: OrderDoc) {
     events: order.events,
     createdAt: (order as { createdAt?: Date }).createdAt,
     paidAt: order.paidAt,
+    /** Pre-orders: the book is out and this can be paid for now. */
+    payOpen: !!order.payOpenAt,
+    /** The book is out and this edition is bought on another store (Amazon). */
+    storeUrl: order.storeUrl,
+    /** Pre-orders: the reader's stamp is at /s/<token> on the website. */
+    stampToken: order.stampToken,
     /** "failed": the last attempt didn't go through; "processing": the bank hasn't confirmed yet. */
     payment: order.status === "pending" ? attemptState(order.cashfree?.lastAttempt?.status) : undefined,
   };

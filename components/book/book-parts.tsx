@@ -29,6 +29,28 @@ export function MallikaiText({
   );
 }
 
+/**
+ * A Tamil label in Mallikai. Mallikai draws ரூ on the '&' key, so a real '&' is set in the
+ * regular font between the Mallikai parts. Mallikai draws small, so it is set a little larger,
+ * and it is never uppercased (that would change the key codes, and so the letters).
+ */
+export function TamilLabel({ text, mallikai }: { text: string; mallikai: string }) {
+  const parts = mallikai.split(" & ");
+  return (
+    <>
+      <span aria-hidden className="font-mallikai" style={{ fontSize: "1.3em", lineHeight: 1.4, textTransform: "none", letterSpacing: "normal" }}>
+        {parts.map((part, i) => (
+          <span key={i}>
+            {i > 0 && <span className="font-sans"> &amp; </span>}
+            {part}
+          </span>
+        ))}
+      </span>
+      <span className="sr-only">{text}</span>
+    </>
+  );
+}
+
 export function BookCover({
   book,
   sizes,

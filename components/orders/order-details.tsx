@@ -9,11 +9,13 @@ import { useSession } from "@/components/auth/session";
 import { MallikaiText } from "@/components/book/book-parts";
 import { Confetti } from "@/components/orders/confetti";
 import { afterPreloader } from "@/components/signature-preloader";
+import { PreorderStamp } from "@/components/orders/preorder-stamp";
 import { OrderTimeline, StatusBadge, formatDate } from "@/components/orders/order-status";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api, ApiError, type CheckoutSession, type Order } from "@/lib/api";
 import { openCheckout } from "@/lib/checkout";
+import { formatPhone } from "@/lib/phone-countries";
 import { formatPrice } from "@/lib/preorder";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +23,7 @@ import { cn } from "@/lib/utils";
 export type OrderBook = { slug: string; title: string; titleMallikai?: string; cover?: string };
 
 const HEADLINE: Record<Order["status"], string> = {
+  reserved: "Pre-order successful!",
   pending: "Waiting for your payment",
   paid: "Thank you! Your order is confirmed",
   shipped: "Your book is on its way",
@@ -32,24 +35,28 @@ const HEADLINE: Record<Order["status"], string> = {
 
 /** The rubber stamp on the receipt, for the good outcomes. */
 const STAMP: Partial<Record<Order["status"], string>> = {
+  reserved: "Reserved",
   paid: "Paid",
   shipped: "Shipped",
   delivered: "Delivered",
   refunded: "Refunded",
 };
 
-/** Confetti only right after paying (not when coming back days later), once per browser. */
+/** Confetti only right after paying or pre-ordering (not when coming back days later), once per browser. */
 const CELEBRATE_WITHIN = 6 * 60 * 60 * 1000;
 /** "waiting": paid just now, holding until the preloader is gone; "on": confetti playing. */
 type Celebration = "off" | "waiting" | "on";
 const celebratedKey = (code: string) => `ezhupira:celebrated:${code}`;
 
 function shouldCelebrate(order: Order) {
-  if (order.status !== "paid" || !order.paidAt) return false;
-  if (Date.now() - new Date(order.paidAt).getTime() > CELEBRATE_WITHIN) return false;
+  const reserved = order.status === "reserved" && !order.payOpen;
+  const since = reserved ? order.createdAt : order.status === "paid" ? order.paidAt : undefined;
+  if (!since || Date.now() - new Date(since).getTime() > CELEBRATE_WITHIN) return false;
+  // A pre-order is celebrated twice: when it's placed, and when it's paid.
+  const key = celebratedKey(reserved ? `${order.code}:reserved` : order.code);
   try {
-    if (localStorage.getItem(celebratedKey(order.code))) return false;
-    localStorage.setItem(celebratedKey(order.code), "1");
+    if (localStorage.getItem(key)) return false;
+    localStorage.setItem(key, "1");
   } catch {
     // Storage blocked: celebrate anyway; at worst it happens again on reload.
   }
@@ -61,6 +68,7 @@ function Progress({ order }: { order: Order }) {
   const physical = !!order.shippingAddress?.line1;
   const steps = physical ? ["Ordered", "Paid", "Shipped", "Delivered"] : ["Ordered", "Paid", "Ready to read"];
   const at: Partial<Record<Order["status"], number>> = {
+    reserved: 0, // only shown once it can be paid for
     pending: 0,
     paid: 1,
     shipped: physical ? 2 : 1,
@@ -174,11 +182,16 @@ function Receipt({ order, book, stampIn }: { order: Order; book?: OrderBook; sta
           </dd>
         </div>
       </dl>
-      <hr className="my-3 border-dashed" />
-      <div className={cn(row, "items-baseline font-bold")}>
-        <span>Total</span>
-        <span className="text-lg">{formatPrice(order.amount)}</span>
-      </div>
+      {/* A pre-order shows no amount until there's something to pay here. */}
+      {(order.status !== "reserved" || (order.payOpen && !order.storeUrl)) && (
+        <>
+          <hr className="my-3 border-dashed" />
+          <div className={cn(row, "items-baseline font-bold")}>
+            <span>Total</span>
+            <span className="text-lg">{formatPrice(order.amount)}</span>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -255,12 +268,19 @@ function Details({ code, books }: { code: string; books: OrderBook[] }) {
 
   const book = books.find((b) => b.slug === order.bookSlug);
   const attemptFailed = order.status === "pending" && order.payment === "failed";
+  const onStore = order.status === "reserved" && !!order.storeUrl;
+  const readyToPay = order.status === "reserved" && !!order.payOpen && !onStore;
+  const waiting = order.status === "reserved" && !order.payOpen;
   const headline = attemptFailed
     ? "Your payment didn't go through"
+    : onStore
+    ? "Your book is out!"
+    : readyToPay
+    ? "Your book is out. Complete your payment"
     : order.status === "pending" && order.payment === "processing"
       ? "Your payment is processing"
       : HEADLINE[order.status];
-  const good = order.status === "paid" || order.status === "shipped" || order.status === "delivered";
+  const good = waiting || order.status === "paid" || order.status === "shipped" || order.status === "delivered";
 
   return (
     <>
@@ -269,11 +289,25 @@ function Details({ code, books }: { code: string; books: OrderBook[] }) {
         <CardHeader className="gap-2">
           <div className="flex items-center justify-between gap-3">
             <CopyCode code={order.code} />
-            <StatusBadge status={order.status} payment={order.payment} />
+            <StatusBadge status={order.status} payment={order.payment} payOpen={order.payOpen} storeUrl={order.storeUrl} />
           </div>
           <CardTitle className="text-2xl leading-tight" aria-live="polite">
             {headline}
           </CardTitle>
+          {waiting && (
+            <CardDescription>
+              Thank you. There&apos;s nothing to pay now. When the book launches, we&apos;ll write to{" "}
+              <span className="text-foreground">{order.customer?.email}</span>
+              {order.customer?.phone && (
+                <>
+                  {" "}and on WhatsApp to <span className="text-foreground">{formatPhone(order.customer.phone)}</span>
+                </>
+              )}
+              .
+            </CardDescription>
+          )}
+          {onStore && <CardDescription>This edition is sold on the store. Get your copy there.</CardDescription>}
+          {readyToPay && <CardDescription>Your copy is reserved. Once you pay, we&apos;ll ship it to you.</CardDescription>}
           {order.status === "paid" && (
             <CardDescription>
               A confirmation email is on its way to <span className="text-foreground">{order.customer?.email}</span>.
@@ -289,10 +323,36 @@ function Details({ code, books }: { code: string; books: OrderBook[] }) {
         </CardHeader>
 
         <CardContent className="space-y-6">
-          <Progress order={order} />
+          {waiting ? (
+            order.stampToken && <PreorderStamp token={order.stampToken} code={order.code} reveal={celebrate} />
+          ) : (
+            !onStore && <Progress order={order} />
+          )}
 
           <Receipt order={order} book={book} stampIn={celebrate} />
 
+          {onStore && (
+            <a href={order.storeUrl} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants(), "w-full")}>
+              Get your copy
+            </a>
+          )}
+          {readyToPay && (
+            <Button onClick={payAgain} disabled={paying} className="w-full">
+              {paying ? "Opening payment…" : <>Pay {formatPrice(order.amount)}</>}
+            </Button>
+          )}
+          {waiting && order.bookSlug && order.editionId && (
+            <p className="text-center text-sm text-muted-foreground">
+              Something wrong in your details?{" "}
+              <Link
+                href={`/books/${order.bookSlug}/preorder?edition=${encodeURIComponent(order.editionId)}`}
+                className="underline underline-offset-4 hover:text-foreground"
+              >
+                Change it
+              </Link>
+              : fill in the form again and it updates this pre-order.
+            </p>
+          )}
           {order.status === "pending" && (
             <div className="space-y-2">
               <Button onClick={payAgain} disabled={paying} className="w-full">

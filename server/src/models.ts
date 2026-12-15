@@ -40,7 +40,8 @@ export const User = mongoose.model("User", userSchema);
 
 // ----------------------------------------------------------------- orders ---
 
-export const ORDER_STATUSES = ["pending", "paid", "failed", "cancelled", "shipped", "delivered", "refunded"] as const;
+/** "reserved" is a pre-order with nothing paid yet; it becomes "pending" when the reader starts paying. */
+export const ORDER_STATUSES = ["reserved", "pending", "paid", "failed", "cancelled", "shipped", "delivered", "refunded"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 const addressSchema = new Schema(
@@ -95,6 +96,21 @@ const orderSchema = new Schema(
     paidAt: Date,
     confirmationEmailSentAt: Date,
 
+    /** Pre-orders only (placed before launch, without paying): when it was placed. */
+    reservedAt: Date,
+    /**
+     * The reader's stamp: the secret part of its link, ezhupira.in/s/<token>, which is what the
+     * QR code on the stamp opens. Keep it at 8 characters: a longer link needs a bigger QR code.
+     */
+    stampToken: { type: String, unique: true, sparse: true },
+    /** When the reader could start paying (the book launched; set from the admin). */
+    payOpenAt: Date,
+    /** Set at launch for an edition sold elsewhere (the Kindle ebook): bought there, not paid here. */
+    storeUrl: String,
+    /** The "your book is out, pay here" email, and the WhatsApp message you marked as sent. */
+    launchEmailSentAt: Date,
+    launchWhatsappSentAt: Date,
+
     /** Status history shown on the Track order page. */
     events: [
       {
@@ -137,11 +153,20 @@ export const BOOK_STATUSES = ["published", "upcoming", "hidden"] as const;
 
 const editionSchema = new Schema(
   {
-    id: { type: String, enum: ["hardcopy", "ebook"], required: true },
+    /** Unique within the book, stored on orders: "hardcopy", "ebook", "hardcopy-english"... */
+    id: { type: String, required: true, match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/ },
+    /** Older books have no format; it's read from the id ("hardcopy" / "ebook"). */
+    format: { type: String, enum: ["hardcopy", "ebook"] },
+    /** The edition's language when a book comes in more than one, e.g. "Tamil", "English". */
+    language: String,
     name: { type: String, required: true },
     description: String,
     price: { type: Number, default: 0, min: 0 }, // INR, rupees. 0 = not priced yet
     needsAddress: { type: Boolean, default: false },
+    /** Offered for pre-order while the book is upcoming. */
+    preorder: { type: Boolean, default: false },
+    /** Sold elsewhere (e.g. the Kindle ebook on Amazon): readers are sent here, not to our checkout. */
+    url: String,
   },
   { _id: false },
 );
@@ -173,6 +198,11 @@ const bookSchema = new Schema(
     editions: [editionSchema],
     /** Open for pre-orders/orders through Ezhupira's own checkout. */
     preorderOpen: { type: Boolean, default: false },
+    /**
+     * When pre-orders start. With preorderOpen on and this in the future, pre-orders are
+     * scheduled: the site and checkout treat them as closed until this moment. Empty = now.
+     */
+    preorderStartsAt: Date,
     /** Lower numbers first on the site. */
     sortOrder: { type: Number, default: 0 },
   },

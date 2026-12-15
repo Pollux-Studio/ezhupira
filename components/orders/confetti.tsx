@@ -18,11 +18,11 @@ type Piece = {
 const DURATION = 3200; // ms
 
 /**
- * One burst of paper confetti from both bottom corners, in the site's colours. Draws on a
- * full-screen canvas that ignores the pointer and removes itself when done. Skipped for
- * people who ask for reduced motion.
+ * One burst of paper confetti from both bottom corners, in the site's colours (or `colors`).
+ * Draws on a full-screen canvas that ignores the pointer and removes itself when done.
+ * Skipped for people who ask for reduced motion.
  */
-export function Confetti({ onDone }: { onDone?: () => void }) {
+export function Confetti({ onDone, colors: customColors }: { onDone?: () => void; colors?: string[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -45,7 +45,7 @@ export function Confetti({ onDone }: { onDone?: () => void }) {
     const css = getComputedStyle(document.documentElement);
     const token = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
     // Mostly Ezhupira red, with ink and paper so it reads like torn paper, not a party store.
-    const colors = [
+    const colors = customColors ?? [
       token("--primary", "#D51C39"),
       token("--primary", "#D51C39"),
       token("--foreground", "#222"),
@@ -114,7 +114,7 @@ export function Confetti({ onDone }: { onDone?: () => void }) {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
     };
-  }, [onDone]);
+  }, [onDone, customColors]);
 
   return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 z-50 size-full" />;
 }

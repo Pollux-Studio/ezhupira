@@ -81,8 +81,8 @@ export function Loading() {
   return <div className="h-40 animate-pulse rounded-lg bg-line/50" aria-label="Loading" />;
 }
 
-/** Status pill for orders: money-in states green, waiting amber, problems red. */
+/** Status pill for orders: money-in states green, pre-orders grey, waiting amber, problems red. */
 export function OrderStatusBadge({ status }: { status: string }) {
-  const tone = ["paid", "shipped", "delivered"].includes(status) ? "ok" : status === "pending" ? "warn" : status === "refunded" ? "neutral" : "brand";
+  const tone = ["paid", "shipped", "delivered"].includes(status) ? "ok" : status === "pending" ? "warn" : status === "refunded" || status === "reserved" ? "neutral" : "brand";
   return <Badge tone={tone}>{status}</Badge>;
 }

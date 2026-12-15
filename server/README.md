@@ -33,7 +33,8 @@ On Windows, if Atlas fails with `querySrv ECONNREFUSED`, set `DNS_SERVERS=8.8.8.
 | GET | `/auth/me` | signed in | Current user |
 | POST | `/auth/logout` | anyone | Clears the session |
 | GET | `/books` | anyone | The catalogue (the website reads books from here) |
-| GET | `/catalog` | anyone | Editions, prices and which books are open for pre-order |
+| GET | `/stamps/:token` | anyone | Reader's name and avatar, and the book, for a pre-order stamp (the page its QR code opens) |
+| GET | `/catalog` | anyone | Editions, prices and which books are open for pre-order (`payLater`: nothing is paid until launch) |
 | POST | `/support` | anyone | Contact form → support ticket (emails a copy) |
 | POST | `/orders` | signed in | Create order + Cashfree session → `{ code, paymentSessionId }` |
 | GET | `/orders/mine` | signed in | Your orders |
@@ -52,6 +53,9 @@ On Windows, if Atlas fails with `querySrv ECONNREFUSED`, set `DNS_SERVERS=8.8.8.
 | GET/POST | `/admin/orders/:code/payments`, `/sync` | admin | Live Cashfree payment attempts; re-check a pending order |
 | GET | `/admin/payments` | admin | Paid and refunded orders with Cashfree payment IDs |
 | GET/POST/PATCH | `/admin/books[/:slug]` | admin | Add books, edit content and prices, open/close pre-orders |
+| GET | `/admin/books/:slug/preorders` | admin | Everyone who pre-ordered the book |
+| POST | `/admin/books/:slug/launch` | admin | Launch day: open payment on every pre-order and email the links |
+| PATCH | `/admin/orders/:code/whatsapp` | admin | Tick off a WhatsApp message you sent |
 | GET/PATCH/DELETE | `/admin/reviews[/:id]` | admin | Moderate reviews |
 | GET/PATCH/POST | `/admin/support[/:code][/reply]` | admin | Support inbox; reply by email; close |
 

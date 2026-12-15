@@ -15,6 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
       images: book.cover ? [abs(book.cover)] : undefined,
     })),
+    { url: abs("/parai-isai-kalaignan"), lastModified: now, changeFrequency: "weekly", priority: 0.9, images: [abs("/kalaimagal.jpg")] },
     { url: abs("/author"), lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: abs("/faq"), lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: abs("/type-garden"), lastModified: now, changeFrequency: "yearly", priority: 0.4 },

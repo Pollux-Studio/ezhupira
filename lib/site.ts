@@ -54,6 +54,24 @@ export const abs = (path: string) => `${SITE_URL}${encodeURI(path.startsWith("/"
 const TITLE_LATIN: Record<string, string> = { "naan-yaar": "Naan Yaar?" };
 export const bookTitleLatin = (book: Book) => TITLE_LATIN[book.slug];
 
+/** English blurbs for when the site is switched to English, keyed by slug. */
+const DESCRIPTION_EN: Record<string, string> = {
+  "naan-yaar":
+    "'Naan Yaar?' (Who am I?) is not just a collection of poems. It is a collection of the unanswered questions every person searches for within themselves!",
+};
+
+/** English for Tamil words the admin uses in highlights and details (e.g. the genre). */
+const TERMS_EN: Record<string, string> = { "கவிதைத் தொகுப்பு": "Poetry collection" };
+/** A highlight or detail value in English; values with no translation are returned as they are. */
+export const englishTerm = (value: string) => TERMS_EN[value] ?? value;
+
+/** A book's title, author and blurb in English (falls back to the Tamil where there's none). */
+export const bookEnglish = (book: Book) => ({
+  title: TITLE_LATIN[book.slug],
+  author: AUTHOR.name,
+  description: DESCRIPTION_EN[book.slug],
+});
+
 
 // ---------------------------------------------------------------- JSON-LD ---
 
@@ -226,14 +244,14 @@ const PAYMENT_FAQ: FaqItem[] = [
   },
   {
     q: "When am I charged for a pre-order?",
-    a: "Pre-orders are paid in full when you place them. Printed copies are shipped on release, and e-books become available on release day.",
+    a: "Not when you place it. Sign in, leave your details (with a delivery address for a printed copy), and your copy is reserved with nothing to pay. When the book launches, we write to you by WhatsApp and email. For a printed copy we send the payment link, and ship it once you pay. For a Kindle ebook we send its Amazon link.",
   },
 ];
 
 const REFUND_FAQ: FaqItem[] = [
   {
     q: "Can I cancel my order?",
-    a: "Yes. Printed books and pre-orders can be cancelled for a full refund any time before they are shipped. Send a message from the Support page with your order ID. Once an order has shipped it can no longer be cancelled.",
+    a: "Yes. Printed books can be cancelled for a full refund any time before they are shipped. A pre-order you haven't paid for costs nothing to cancel, or you can simply not pay. Send a message from the Support page with your order ID. Once an order has shipped it can no longer be cancelled.",
   },
   {
     q: "Can I get a refund for an e-book?",
@@ -260,7 +278,7 @@ const SHIPPING_FAQ: FaqItem[] = [
   },
   {
     q: "When will my book be shipped?",
-    a: "Pre-ordered printed copies are shipped when the book is released. Your order page shows Shipped once it is on its way, and Delivered once it arrives.",
+    a: "Pre-ordered printed copies are shipped once the book is released and you have paid for your copy. Your order page shows Shipped once it is on its way, and Delivered once it arrives.",
   },
   {
     q: "How do I track my order?",

@@ -2,17 +2,17 @@
 
 import { Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Button, Card, ErrorNote, Field, Input, Textarea, cx } from "@/components/ui";
+import { Button, Card, ErrorNote, Field, Input, Textarea } from "@/components/ui";
 import { Select } from "@/components/select";
 import type { Book, Edition } from "@/lib/api";
 
-export type BookInput = Omit<Book, "titleMallikai" | "authorMallikai" | "updatedAt" | "details"> & {
+export type BookInput = Omit<Book, "titleMallikai" | "authorMallikai" | "updatedAt" | "details" | "preorderEnabled" | "preorderStartsAt"> & {
   details: { label: string; value: string }[];
 };
 
-const EDITION_DEFAULTS: Record<Edition["id"], Edition> = {
-  hardcopy: { id: "hardcopy", name: "Hardcopy", description: "Printed book, shipped to your address on release day.", price: 0, needsAddress: true },
-  ebook: { id: "ebook", name: "E-book", description: "Digital edition, available to read on release day.", price: 0, needsAddress: false },
+const EDITION_DEFAULTS: Record<Edition["format"], Edition> = {
+  hardcopy: { id: "hardcopy", format: "hardcopy", name: "Hardcopy", description: "Printed book, shipped to your address on release day.", price: 0, needsAddress: true, preorder: true },
+  ebook: { id: "ebook", format: "ebook", name: "E-book", description: "Digital edition, available to read on release day.", price: 0, needsAddress: false },
 };
 
 export const emptyBook = (): BookInput => ({
@@ -38,13 +38,13 @@ export const emptyBook = (): BookInput => ({
 });
 
 /** ISO → value for <input type="datetime-local"> in India time. */
-function toLocalInput(iso?: string) {
+export function toLocalInput(iso?: string | null) {
   if (!iso) return "";
   const d = new Date(new Date(iso).getTime() + 5.5 * 60 * 60 * 1000);
   return d.toISOString().slice(0, 16);
 }
 /** <input type="datetime-local"> (India time) → ISO. */
-const fromLocalInput = (v: string) => (v ? new Date(`${v}:00+05:30`).toISOString() : null);
+export const fromLocalInput = (v: string) => (v ? new Date(`${v}:00+05:30`).toISOString() : null);
 
 function Section({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
   return (
@@ -84,11 +84,9 @@ export function BookEditor({
     setSaved(false);
   };
 
-  const editionOn = (id: Edition["id"]) => b.editions.some((e) => e.id === id);
-  const toggleEdition = (id: Edition["id"], on: boolean) =>
-    set("editions", on ? [...b.editions, EDITION_DEFAULTS[id]].sort((x, y) => x.id.localeCompare(y.id)) : b.editions.filter((e) => e.id !== id));
-  const setEdition = (id: Edition["id"], patch: Partial<Edition>) =>
-    set("editions", b.editions.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+  const addEdition = (format: Edition["format"]) => set("editions", [...b.editions, { ...EDITION_DEFAULTS[format] }]);
+  const removeEdition = (i: number) => set("editions", b.editions.filter((_, j) => j !== i));
+  const setEdition = (i: number, patch: Partial<Edition>) => set("editions", b.editions.map((e, j) => (j === i ? { ...e, ...patch } : e)));
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -163,36 +161,68 @@ export function BookEditor({
 
       <Section
         title="Editions & prices"
-        description="What readers can buy through Ezhupira's checkout. The price charged always comes from here."
+        description={
+          <>
+            What readers can buy. Give each edition a language when the book comes in more than one (e.g. Tamil and English): the
+            site then lets readers pick. Add a store link for an edition sold elsewhere (like the Kindle ebook on Amazon) and
+            readers are sent there; editions without one are bought through Ezhupira&apos;s checkout at the price here.
+          </>
+        }
       >
-        {(["hardcopy", "ebook"] as const).map((id) => {
-          const ed = b.editions.find((e) => e.id === id);
-          return (
-            <div key={id} className={cx("rounded-md border border-line p-4", !ed && "opacity-60")}>
-              <label className="flex items-center gap-2 text-sm font-medium">
-                <input type="checkbox" checked={editionOn(id)} onChange={(e) => toggleEdition(id, e.target.checked)} className="size-4 accent-[var(--brand)]" />
-                {EDITION_DEFAULTS[id].name}
-              </label>
-              {ed && (
-                <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_8rem]">
-                  <Field label="Name">
-                    <Input value={ed.name} onChange={(e) => setEdition(id, { name: e.target.value })} required maxLength={60} />
-                  </Field>
-                  <Field label="Price (₹)" hint="0 = not on sale">
-                    <Input type="number" min={0} step={1} value={ed.price} onChange={(e) => setEdition(id, { price: Number(e.target.value) || 0 })} />
-                  </Field>
-                  <Field label="Description" className="sm:col-span-2">
-                    <Input value={ed.description ?? ""} onChange={(e) => setEdition(id, { description: e.target.value })} maxLength={300} />
-                  </Field>
-                  <label className="flex items-center gap-2 text-sm sm:col-span-2">
-                    <input type="checkbox" checked={ed.needsAddress} onChange={(e) => setEdition(id, { needsAddress: e.target.checked })} className="size-4 accent-[var(--brand)]" />
-                    Needs a shipping address
-                  </label>
-                </div>
-              )}
+        {b.editions.length === 0 && <p className="text-sm text-muted">No editions yet.</p>}
+        {b.editions.map((ed, i) => (
+          <div key={i} className="rounded-md border border-line p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium">{ed.name || "Edition"}</p>
+              <Button type="button" variant="ghost" className="h-8 px-2" onClick={() => removeEdition(i)} aria-label={`Remove ${ed.name}`}>
+                <Trash2 className="size-4" />
+              </Button>
             </div>
-          );
-        })}
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <Field label="Format">
+                <Select
+                  value={ed.format}
+                  onValueChange={(v) => setEdition(i, { format: v as Edition["format"], needsAddress: v === "hardcopy" })}
+                  options={[
+                    { value: "hardcopy", label: "Hardcopy" },
+                    { value: "ebook", label: "E-book" },
+                  ]}
+                />
+              </Field>
+              <Field label="Language" hint="Optional, e.g. Tamil">
+                <Input value={ed.language ?? ""} onChange={(e) => setEdition(i, { language: e.target.value })} maxLength={40} placeholder="Tamil" />
+              </Field>
+              <Field label="Price (₹)" hint={ed.url ? "Shown only; sold at the store link" : "0 = not on sale"}>
+                <Input type="number" min={0} step={1} value={ed.price} onChange={(e) => setEdition(i, { price: Number(e.target.value) || 0 })} />
+              </Field>
+              <Field label="Name" className="sm:col-span-3" hint="Shown at checkout, e.g. Hardcopy · English">
+                <Input value={ed.name} onChange={(e) => setEdition(i, { name: e.target.value })} required maxLength={60} />
+              </Field>
+              <Field label="Description" className="sm:col-span-3">
+                <Input value={ed.description ?? ""} onChange={(e) => setEdition(i, { description: e.target.value })} maxLength={300} />
+              </Field>
+              <Field label="Store link" className="sm:col-span-3" hint="Optional. Sold elsewhere, e.g. the Kindle page on Amazon.">
+                <Input type="url" value={ed.url ?? ""} onChange={(e) => setEdition(i, { url: e.target.value })} placeholder="https://www.amazon.in/dp/..." />
+              </Field>
+              <label className="flex items-center gap-2 text-sm sm:col-span-3">
+                <input type="checkbox" checked={ed.needsAddress} onChange={(e) => setEdition(i, { needsAddress: e.target.checked })} className="size-4 accent-[var(--brand)]" />
+                Needs a shipping address
+              </label>
+              <label className="flex items-center gap-2 text-sm sm:col-span-3">
+                <input type="checkbox" checked={!!ed.preorder} onChange={(e) => setEdition(i, { preorder: e.target.checked })} className="size-4 accent-[var(--brand)]" />
+                Offer for pre-order while the book is upcoming (nothing is paid, so no price is needed)
+              </label>
+            </div>
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={() => addEdition("hardcopy")}>
+            <Plus className="size-4" /> Hardcopy edition
+          </Button>
+          <Button type="button" variant="outline" onClick={() => addEdition("ebook")}>
+            <Plus className="size-4" /> E-book edition
+          </Button>
+        </div>
       </Section>
 
       <Section title="Cover & preview" description="Paths to image files in the website's public/ folder (add new images to the website repo first).">
@@ -293,7 +323,16 @@ export function toPayload(b: BookInput, isNew: boolean) {
     highlights: b.highlights ?? [],
     availability: b.availability ?? "",
     details: b.details.filter((d) => d.label.trim() && d.value.trim()),
-    editions: b.editions.map((e) => ({ id: e.id, name: e.name, description: e.description ?? "", price: e.price, needsAddress: e.needsAddress })),
+    editions: b.editions.map((e) => ({
+      format: e.format,
+      language: e.language ?? "",
+      name: e.name,
+      description: e.description ?? "",
+      price: e.price,
+      needsAddress: e.needsAddress,
+      preorder: !!e.preorder,
+      url: e.url ?? "",
+    })),
     sortOrder: b.sortOrder,
   };
   if (isNew) payload.slug = b.slug;

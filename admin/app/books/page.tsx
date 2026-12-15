@@ -5,7 +5,7 @@ import { ExternalLink, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Badge, Card, Empty, ErrorNote, Loading, PageHeader } from "@/components/ui";
 import { api, type Book } from "@/lib/api";
-import { date, inr, SITE_URL } from "@/lib/format";
+import { date, dateTime, inr, SITE_URL } from "@/lib/format";
 
 const STATUS_TONE = { published: "ok", upcoming: "brand", hidden: "neutral" } as const;
 
@@ -36,7 +36,7 @@ export default function BooksPage() {
       ) : (
         <div className="grid gap-3">
           {books.map((b) => {
-            const priced = b.editions.filter((e) => e.price > 0);
+            const priced = b.editions.filter((e) => e.price > 0 && !e.url);
             return (
               <Card key={b.slug} className="flex flex-wrap items-center gap-4 p-4">
                 <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded bg-bg">
@@ -58,7 +58,13 @@ export default function BooksPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={STATUS_TONE[b.status]}>{b.status}</Badge>
-                  {b.preorderOpen ? <Badge tone="ok">Pre-orders open</Badge> : b.status === "upcoming" && <Badge>Pre-orders closed</Badge>}
+                  {b.preorderOpen ? (
+                    <Badge tone="ok">Pre-orders open</Badge>
+                  ) : b.preorderEnabled && b.preorderStartsAt ? (
+                    <Badge tone="warn">Pre-orders from {dateTime(b.preorderStartsAt)}</Badge>
+                  ) : (
+                    b.status === "upcoming" && <Badge>Pre-orders closed</Badge>
+                  )}
                   {priced.length > 0 && <span className="text-sm text-muted">{priced.map((e) => `${e.name} ${inr(e.price)}`).join(" · ")}</span>}
                   <a href={`${SITE_URL}/books/${b.slug}`} target="_blank" rel="noreferrer" className="p-1 text-muted hover:text-ink" aria-label="View on site">
                     <ExternalLink className="size-4" />

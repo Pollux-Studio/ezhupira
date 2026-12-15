@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/orders/order-status";
 import type { Order } from "@/lib/api";
 import type { Book } from "@/lib/books";
 import { formatPrice } from "@/lib/preorder";
+import { MonoRupee } from "@/components/mono-rupee";
 
 const day = (iso: string) =>
   new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(iso));
@@ -38,14 +39,17 @@ export function OrderList({ orders, books = [] }: { orders: Order[]; books?: Boo
                   <p className="min-w-0 truncate leading-tight font-medium">
                     <MallikaiText unicode={o.item.title} mallikai={book?.titleMallikai} className="text-lg" />
                   </p>
-                  <span className="shrink-0 font-semibold tabular-nums">{formatPrice(o.amount)}</span>
+                  {/* No amount on a pre-order until it can be paid for here. */}
+                  {(o.status !== "reserved" || (o.payOpen && !o.storeUrl)) && (
+                    <span className="shrink-0 font-semibold tabular-nums"><MonoRupee text={formatPrice(o.amount)} /></span>
+                  )}
                 </div>
                 <p className="truncate text-sm text-muted-foreground">
                   {o.item.edition} · {day(o.createdAt)}
                 </p>
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-receipt text-xs text-muted-foreground">{o.code}</span>
-                  <StatusBadge status={o.status} payment={o.payment} />
+                  <StatusBadge status={o.status} payment={o.payment} payOpen={o.payOpen} storeUrl={o.storeUrl} />
                 </div>
               </div>
               <ChevronRight

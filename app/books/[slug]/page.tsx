@@ -19,8 +19,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { JsonLd } from "@/components/json-ld";
 import { formatPrice, isTestBook, type Book } from "@/lib/books";
 import { getBook, getBookReviews, getBooks } from "@/lib/catalog";
-import { AUTHOR, bookLd, bookTitleLatin, breadcrumbLd } from "@/lib/site";
+import { AUTHOR, bookEnglish, bookLd, bookTitleLatin, breadcrumbLd, englishTerm } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { MonoRupee } from "@/components/mono-rupee";
+import { Localized } from "@/components/localized-text";
 
 // Books added later in the admin render on first visit (dynamic params), then stay cached.
 export async function generateStaticParams() {
@@ -68,7 +70,7 @@ function Price({ book, size = "lg" }: { book: Book; size?: "lg" | "sm" }) {
         size === "lg" ? "text-3xl" : "text-lg",
       )}
     >
-      {formatPrice({ ...book.price, note: undefined })}
+      <MonoRupee text={formatPrice({ ...book.price, note: undefined })} />
       {book.price.note && (
         <span
           className={cn(
@@ -88,6 +90,7 @@ export default async function BookPage({ params }: PageProps<"/books/[slug]">) {
   const book = await getBook(slug);
   if (!book) notFound();
   const reviews = await getBookReviews(book.slug);
+  const en = bookEnglish(book);
 
   return (
     // Tablets and up: the page is exactly one window tall and never scrolls. The left side
@@ -174,15 +177,21 @@ export default async function BookPage({ params }: PageProps<"/books/[slug]">) {
                     {book.status === "upcoming" && <Badge>Coming soon</Badge>}
                   </div>
                   <h1 className="text-4xl leading-tight sm:text-5xl">
-                    <MallikaiText
-                      unicode={book.title}
-                      mallikai={book.titleMallikai}
+                    <Localized
+                      ta={<MallikaiText unicode={book.title} mallikai={book.titleMallikai} />}
+                      en={
+                        en.title ? (
+                          <span lang="en">{en.title}</span>
+                        ) : (
+                          <MallikaiText unicode={book.title} mallikai={book.titleMallikai} />
+                        )
+                      }
                     />
                   </h1>
                   <p className="text-xl text-muted-foreground">
-                    <MallikaiText
-                      unicode={book.author}
-                      mallikai={book.authorMallikai}
+                    <Localized
+                      ta={<MallikaiText unicode={book.author} mallikai={book.authorMallikai} />}
+                      en={<span lang="en">{en.author}</span>}
                     />
                   </p>
                   {book.publisher && (
@@ -198,14 +207,19 @@ export default async function BookPage({ params }: PageProps<"/books/[slug]">) {
                           key={h}
                           className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground"
                         >
-                          {h}
+                          <Localized ta={h} en={englishTerm(h)} />
                         </li>
                       ))}
                     </ul>
                   )}
                 </header>
 
-                <p className="text-base leading-loose">{book.description}</p>
+                <p className="text-base leading-loose">
+                  <Localized
+                    ta={book.description}
+                    en={en.description ? <span lang="en">{en.description}</span> : book.description}
+                  />
+                </p>
 
                 {/* Buying panel */}
                 {(book.price || book.buyUrl) && (
@@ -261,7 +275,9 @@ export default async function BookPage({ params }: PageProps<"/books/[slug]">) {
                         className="grid grid-cols-[8rem_1fr] gap-4 px-4 py-2.5"
                       >
                         <dt className="text-muted-foreground">{d.label}</dt>
-                        <dd>{d.value}</dd>
+                        <dd>
+                          <Localized ta={d.value} en={englishTerm(d.value)} />
+                        </dd>
                       </div>
                     ))}
                   </dl>

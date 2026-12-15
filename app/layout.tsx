@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Anton, Caveat, Courier_Prime, Fraunces, Geist_Mono, IBM_Plex_Mono, Inter, Noto_Sans_Tamil } from "next/font/google";
+import { Anton, Caveat, Courier_Prime, Fraunces, Geist_Mono, IBM_Plex_Mono, JetBrains_Mono, Noto_Sans_Tamil } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import { cn } from "@/lib/utils";
@@ -12,8 +12,10 @@ import { SessionProvider } from "@/components/auth/session";
 import { AUTHOR, SITE, SITE_URL, organizationLd, personLd, websiteLd } from "@/lib/site";
 
 // Fonts used by the paper theme.
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-// Unicode Tamil text (Inter has no Tamil). Brand Tamil (titles, names) uses Mallikai.
+// The site's English font.
+// It has no ₹: prices draw that sign in Geist Mono (components/mono-rupee.tsx).
+const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
+// Unicode Tamil text (JetBrains Mono has no Tamil). Brand Tamil (titles, names) uses Mallikai.
 const notoSansTamil = Noto_Sans_Tamil({ subsets: ["tamil"], variable: "--font-noto-tamil" });
 const frauncesDisplay = Fraunces({ subsets: ["latin"], variable: "--font-display" });
 const ibmPlexMonoReceipt = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-receipt" });
@@ -88,7 +90,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         "h-full antialiased",
         geistMono.variable,
         mallikai.variable,
-        inter.variable,
+        jetbrainsMono.variable,
         notoSansTamil.variable,
         frauncesDisplay.variable,
         ibmPlexMonoReceipt.variable,

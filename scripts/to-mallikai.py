@@ -5,6 +5,8 @@ font has to be typed in its key code, so convert it here, then check the preview
 
 Usage:
     python scripts/to-mallikai.py "நான் யார்?" [preview.png]
+    python scripts/to-mallikai.py --to-tamil 'ehd; ahu;?'     (back to Unicode Tamil)
+    python scripts/to-mallikai.py --to-tamil --file code.txt
 
 The key map was read off the font itself (public/fonts/mallikai-regular.ttf). Letters
 not in the map raise an error instead of guessing.
@@ -92,7 +94,81 @@ def to_mallikai(text: str) -> str:
     return "".join(out)
 
 
+# Reverse maps (Mallikai key code -> Unicode), built from the ones above.
+_CONS = {v: k for k, v in CONSONANTS.items()} | {"~": KSSA}     # take a vowel sign
+_SYLL = (                                                        # complete as they are
+    {v: k for k, v in VOWELS.items()}
+    | {v: c + "ு" for c, v in U_SIGN.items()}
+    | {v: c + "ூ" for c, v in UU_SIGN.items()}
+    | {v: c + s for (c, s), v in LIGATURE_SIGN.items()}
+    | {"=": SRI}
+    | {v: k for k, v in PUNCT.items()}
+)
+_AFTER = {v: k for k, v in AFTER.items()}
+_BEFORE = {v: k for k, v in BEFORE.items()}
+
+
+def from_mallikai(code: str) -> str:
+    """Mallikai key code -> Unicode Tamil (the reverse of to_mallikai)."""
+    out = []
+    i = 0
+
+    def at(j: int) -> str:
+        return code[j] if j < len(code) else ""
+
+    def syllable(j: int):
+        """Read one letter at j: (unicode, is_consonant, next index) or None."""
+        two = code[j:j + 2]
+        # "xs" is ஔ, unless the s is ள carrying its own sign (ஒள்ளி = x s ; s p).
+        if len(two) == 2 and two in _SYLL and not (two == "xs" and at(j + 2) in _AFTER):
+            return _SYLL[two], False, j + 2
+        ch = at(j)
+        if ch in _CONS:
+            return _CONS[ch], True, j + 1
+        if ch in _SYLL:
+            return _SYLL[ch], False, j + 1
+        return None
+
+    while i < len(code):
+        ch = code[i]
+        if ch in _BEFORE:
+            # ெ ே ை are typed before their consonant; ொ ோ ௌ wrap it (n f h = கொ).
+            read = syllable(i + 1)
+            if not read or not read[1]:
+                raise ValueError(f"{ch!r} must come before a consonant")
+            cons, _, j = read
+            if ch in "nN" and at(j) == "h":
+                out.append(cons + ("ொ" if ch == "n" else "ோ")); i = j + 1; continue
+            if ch == "n" and at(j) == "s" and at(j + 1) not in _AFTER:
+                out.append(cons + "ௌ"); i = j + 1; continue
+            out.append(cons + _BEFORE[ch]); i = j; continue
+        read = syllable(i)
+        if read:
+            text, is_cons, i = read
+            if is_cons and at(i) in _AFTER:
+                text += _AFTER[at(i)]; i += 1
+            elif text.endswith("ு") and at(i) == "h":
+                # The ு glyph plus the ா stroke ("Dh") draws an old-style ூ; people type it
+                # that way instead of "D+", so read it as ூ.
+                text = text[:-1] + "ூ"; i += 1
+            out.append(text); continue
+        if ch in PASS or ch == "'" or (ch.isascii() and not ch.isalpha()):
+            out.append(ch); i += 1; continue
+        near = code[max(0, i - 8):i + 8]
+        raise ValueError(f"cannot read {ch!r} as Mallikai (at character {i + 1}, near {near!r})")
+    return "".join(out)
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "--to-tamil":
+        # Text in the argument, or a file with --file (no shell quoting trouble: in PowerShell
+        # a ` inside "double quotes" is an escape and gets dropped; use 'single quotes').
+        if sys.argv[2] == "--file":
+            code = open(sys.argv[3], encoding="utf-8").read().rstrip("\n")
+        else:
+            code = sys.argv[2]
+        print(from_mallikai(code))
+        sys.exit()
     src = sys.argv[1]
     key = to_mallikai(src)
     print(key)
