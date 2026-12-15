@@ -8,8 +8,8 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { StampShare } from "@/components/stamp-share";
 import { getBook } from "@/lib/catalog";
-import { getStamp, stampUrl } from "@/lib/stamp";
-import { storyPath } from "@/lib/story";
+import { getStamp } from "@/lib/stamp";
+import { stampUrl, storyPath } from "@/lib/story";
 import background from "@/public/kalaimagal-bg.jpg";
 
 const loadStamp = cache(getStamp);
@@ -68,7 +68,7 @@ export default async function StampPage({ params }: PageProps<"/s/[token]">) {
             </div>
             <div className="border bg-background p-4">
               <h2 className="mb-3 text-sm font-semibold">Is this your stamp? Share it</h2>
-              <StampShare token={token} link={stampUrl(token)} />
+              <StampShare token={token} />
             </div>
           </div>
         </div>

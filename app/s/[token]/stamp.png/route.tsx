@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
-import { getStamp, STAMP_CACHE, StampArt, stampArt, stampUrl } from "@/lib/stamp";
+import { getStamp, STAMP_CACHE, StampArt, stampArt } from "@/lib/stamp";
+import { stampUrl } from "@/lib/story";
 
 const SIZE = 1000;
 

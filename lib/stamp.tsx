@@ -8,13 +8,9 @@ import glyphs from "@dicebear/styles/glyphs.json";
 import qrcode from "qrcode-generator";
 import luma from "@/assets/stamp/art-luma.json";
 import { API_URL } from "@/lib/api";
-import { SITE_URL } from "@/lib/site";
 
 /** A version 3 QR code. The artwork is prepared for this size (scripts/render-stamp-art.py). */
 const MODULES = 29;
-
-/** The page the stamp's QR code opens. */
-export const stampUrl = (token: string) => `${SITE_URL}/s/${token}`;
 
 export type Stamp = { name: string; avatarSeed?: string; bookSlug: string };
 

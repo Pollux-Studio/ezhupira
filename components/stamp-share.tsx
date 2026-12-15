@@ -4,13 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Download, Link2 } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/svgs/instagramIcon";
 import { Button } from "@/components/ui/button";
-import { INSTAGRAM_HANDLE, storyPath } from "@/lib/story";
+import { stampUrl, storyPath } from "@/lib/story";
 import { cn } from "@/lib/utils";
 
 /**
  * Shares a reader's story image to Instagram. A website can't put a picture straight into an
- * Instagram story or tag anyone in it; what it can do is hand the picture to the phone's share
- * menu, where Instagram offers "Story", and copy the author's handle ready to paste as a mention.
+ * Instagram story or make a link in it tappable; what it can do is hand the picture to the phone's
+ * share menu, where Instagram offers "Story", and copy the reader's link for a Link sticker.
  * Where there's no such menu (most computers, some in-app browsers) it saves the image.
  */
 function useStory(token: string) {
@@ -48,14 +48,14 @@ function useStory(token: string) {
     if (!file) return;
     setNote(null);
     // Not awaited: waiting could use up the tap that lets the share menu open.
-    navigator.clipboard?.writeText(INSTAGRAM_HANDLE).catch(() => {});
+    navigator.clipboard?.writeText(stampUrl(token)).catch(() => {});
     if (!navigator.canShare?.({ files: [file] })) return save();
     try {
       await navigator.share({ files: [file] });
     } catch (err) {
       if ((err as Error).name !== "AbortError") save(); // AbortError: they closed the menu
     }
-  }, [file, save]);
+  }, [file, save, token]);
 
   return { ready: !!file, failed, note, save, share };
 }
@@ -69,7 +69,7 @@ function StoryControls({ story, label }: { story: ReturnType<typeof useStory>; l
         {ready || failed ? label : "Preparing your story…"}
       </Button>
       <p className="text-center text-xs text-muted-foreground">
-        Pick Instagram, then Story. We copy {INSTAGRAM_HANDLE} for you: paste it in the story to tag the author.
+        Pick Instagram, then Story. Your link is copied: add a Link sticker and paste it, so friends can tap it.
       </p>
       <p aria-live="polite" className={cn("text-center text-sm empty:hidden", failed ? "text-destructive" : "text-foreground")}>
         {failed ? "The story image couldn't be loaded. Please refresh the page." : note}
@@ -84,7 +84,7 @@ export function StoryButton({ token, label }: { token: string; label: string }) 
 }
 
 /** The stamp page's controls: share, save the image, copy the page's link. */
-export function StampShare({ token, link }: { token: string; link: string }) {
+export function StampShare({ token }: { token: string }) {
   const story = useStory(token);
   const [copied, setCopied] = useState(false);
 
@@ -100,7 +100,7 @@ export function StampShare({ token, link }: { token: string; link: string }) {
           variant="outline"
           className="gap-1.5"
           onClick={() =>
-            navigator.clipboard?.writeText(link).then(() => {
+            navigator.clipboard?.writeText(stampUrl(token)).then(() => {
               setCopied(true);
               setTimeout(() => setCopied(false), 2000);
             })

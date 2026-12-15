@@ -2,8 +2,8 @@ import { ImageResponse } from "next/og";
 import { getBook } from "@/lib/catalog";
 import { splitForMallikai } from "@/lib/mallikai";
 import { Mallikai, ogFonts } from "@/lib/og";
-import { avatarUri, bookLogo, getStamp, StampArt, stampArt, stampUrl, storyBackground } from "@/lib/stamp";
-import { INSTAGRAM_HANDLE } from "@/lib/story";
+import { avatarUri, bookLogo, getStamp, StampArt, stampArt, storyBackground } from "@/lib/stamp";
+import { SITE_DOMAIN, stampUrl } from "@/lib/story";
 
 const INK = "#3A1512";
 const RED = "#D6363A";
@@ -59,7 +59,7 @@ export async function GET(_req: Request, { params }: RouteContext<"/s/[token]/st
           </div>
           <div style={{ display: "flex", marginTop: 48, fontSize: 52 }}>I pre-ordered my book.</div>
           <div style={{ display: "flex", marginTop: 4, fontSize: 52, color: RED }}>What about you?</div>
-          <div style={{ display: "flex", marginTop: 24, fontSize: 36 }}>{INSTAGRAM_HANDLE}</div>
+          <div style={{ display: "flex", marginTop: 24, fontSize: 40 }}>{SITE_DOMAIN}</div>
         </div>
       </div>
     ),
