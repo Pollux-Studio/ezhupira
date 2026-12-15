@@ -7,7 +7,8 @@ const app = getApps().length
   ? getApp()
   : initializeApp({
       apiKey: "AIzaSyBtfYHYNA_l1yyWqUL4NGwmaYjreEOK81M",
-      authDomain: "ezhupira.firebaseapp.com",
+      // The website passes /__/auth to Firebase (next.config.ts there), so Google says "continue to ezhupira.in".
+      authDomain: "ezhupira.in",
       projectId: "ezhupira",
       storageBucket: "ezhupira.firebasestorage.app",
       messagingSenderId: "351058896286",

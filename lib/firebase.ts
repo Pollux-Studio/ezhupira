@@ -6,7 +6,8 @@ import { GoogleAuthProvider, getAuth, inMemoryPersistence, setPersistence, signI
 
 const firebaseConfig = {
   apiKey: "AIzaSyBtfYHYNA_l1yyWqUL4NGwmaYjreEOK81M",
-  authDomain: "ezhupira.firebaseapp.com",
+  // Our own domain, so Google says "continue to ezhupira.in". next.config.ts passes /__/auth to Firebase.
+  authDomain: "ezhupira.in",
   projectId: "ezhupira",
   storageBucket: "ezhupira.firebasestorage.app",
   messagingSenderId: "351058896286",
