@@ -3,6 +3,7 @@ import { Anton, Caveat, Courier_Prime, Fraunces, Geist_Mono, IBM_Plex_Mono, JetB
 import localFont from "next/font/local";
 import "./globals.css";
 import { cn } from "@/lib/utils";
+import { OpenInBrowser } from "@/components/open-in-browser";
 import { SignaturePreloader } from "@/components/signature-preloader";
 import { StretchyFooter } from "@/components/ui/stretchy-footer";
 import { Analytics } from "@vercel/analytics/next";
@@ -116,6 +117,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               {children}
             </div>
             <StretchyFooter windowScroll />
+            <OpenInBrowser />
           </SessionProvider>
         </ThemeProvider>
         <Analytics />
