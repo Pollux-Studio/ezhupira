@@ -32,8 +32,11 @@ function LoginCard() {
         <CardDescription>Use your Google account for your bookshelf, reviews, pre-orders and orders.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
-        {user === undefined ? (
-          <div className="h-11 animate-pulse rounded-md bg-muted" aria-label="Loading" />
+        {/* Only when signed out: showing the button while a sign-in finishes looks like it failed. */}
+        {user !== null ? (
+          <div role="status" className="flex h-11 animate-pulse items-center justify-center rounded-md bg-muted text-sm text-muted-foreground">
+            {user ? "Signed in. One moment…" : "Checking your sign-in…"}
+          </div>
         ) : (
           <GoogleSignIn onSignedIn={goNext} />
         )}

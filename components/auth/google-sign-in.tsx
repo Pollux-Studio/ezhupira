@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useSession } from "@/components/auth/session";
+import { signInWithToken, useSession } from "@/components/auth/session";
 import { Button } from "@/components/ui/button";
-import { api, type User } from "@/lib/api";
+import type { User } from "@/lib/api";
+import { canRedirect, markRedirect, prefersRedirect, signInProblem } from "@/lib/sign-in";
 
 type FirebaseModule = typeof import("@/lib/firebase");
 
@@ -19,15 +20,12 @@ function GoogleMark() {
   );
 }
 
-/** Popup errors that just mean the person closed or re-clicked; not worth showing. */
-const SILENT = new Set(["auth/popup-closed-by-user", "auth/cancelled-popup-request", "auth/user-cancelled"]);
-
 export function GoogleSignIn({ onSignedIn }: { onSignedIn?: (user: User) => void }) {
-  const { setUser } = useSession();
+  const { setUser, signInError } = useSession();
   const firebase = useRef<FirebaseModule | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(signInError);
 
   // Load Firebase ahead of the click, so the popup opens straight from the tap
   // (browsers block popups opened after a slow async step).
@@ -38,25 +36,46 @@ export function GoogleSignIn({ onSignedIn }: { onSignedIn?: (user: User) => void
     });
   }, []);
 
+  // Coming back with the Back button can show this page exactly as it was left: "Signing you in…".
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      markRedirect(false);
+      setBusy(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
+  /** Leaves for Google; SessionProvider finishes the sign-in when the reader is back. */
+  async function redirect(m: FirebaseModule) {
+    markRedirect(true);
+    try {
+      await m.goToGoogle();
+    } catch (err) {
+      markRedirect(false);
+      throw err;
+    }
+  }
+
   async function signIn() {
     if (!firebase.current) return;
     setBusy(true);
     setError(null);
     try {
-      const idToken = await firebase.current.googleIdToken();
-      const { user } = await api<{ user: User }>("/auth/firebase", { body: { idToken } });
+      if (prefersRedirect()) return await redirect(firebase.current);
+      let idToken: string;
+      try {
+        idToken = await firebase.current.googleIdToken();
+      } catch (err) {
+        if ((err as { code?: string }).code !== "auth/popup-blocked" || !canRedirect()) throw err;
+        return await redirect(firebase.current);
+      }
+      const user = await signInWithToken(idToken);
       setUser(user);
       onSignedIn?.(user);
     } catch (err) {
-      const code = (err as { code?: string }).code;
-      if (code && SILENT.has(code)) return;
-      setError(
-        code === "auth/popup-blocked"
-          ? "Your browser blocked the sign-in window. Allow popups for this site and try again."
-          : code === "auth/unauthorized-domain"
-            ? "Sign-in isn't enabled for this website address yet."
-            : (err as Error).message || "Sign-in failed. Please try again.",
-      );
+      setError(signInProblem(err));
     } finally {
       setBusy(false);
     }
