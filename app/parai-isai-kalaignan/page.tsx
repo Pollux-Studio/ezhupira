@@ -76,7 +76,7 @@ const ANNOUNCEMENT = {
   credits: [
     { en: "Written by", ta: "எழுத்து", taMallikai: "vOj;J", name: { text: AUTHOR.nameTa, mallikai: "gpurhe;j;.n[", en: AUTHOR.name } },
     { en: "Title design", ta: "தலைப்பு வடிவமைப்பு", taMallikai: "jiyg;G tbtikg;G", name: { text: "விஜயராஜ்", mallikai: "tp[auh[;", en: "Vijayaraj" }, instagram: null },
-    { en: "Cover artwork", ta: "அட்டைப்படம்", taMallikai: "ml;ilg;glk;", name: { text: "ஏ. ஜீவனந்தம்", mallikai: "V. [Ptde;jk;", en: "A. Jeevanantham" }, instagram: null },
+    { en: "Cover artwork", ta: "ஓவியம்", taMallikai: "Xtpak;", name: { text: "அ. ஜீவானந்தம்", mallikai: "m. [Pthde;jk;", en: "A. Jeevanantham" }, instagram: null },
     { en: "Cover & poster design", ta: "அட்டை & போஸ்டர் வடிவமைப்பு", taMallikai: "ml;il & Ngh];lu; tbtikg;G", name: null },
     { en: "Editing & proofreading", ta: "பதிப்பாய்வு & மெய்ப்பு", taMallikai: "gjpg;gha;T & nka;g;G", name: null },
     { en: "Publisher", ta: "பதிப்பகம்", taMallikai: "gjpg;gfk;", name: null },
