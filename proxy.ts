@@ -1,11 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { RELEASE_AT } from "@/lib/release";
 
-// From the release moment (1 January 2027, 8:00 AM IST) the announcement page sends readers to the
-// book's details page. Runs on every request, so it switches at that exact second. If the release
-// date changes in the admin, change RELEASE_AT in lib/release.ts too.
+// From the release moment the announcement page sends readers to the book's details page. Runs on
+// every request, so it switches at that exact second.
+// No "@/..." imports here: the admin app's build also picks this file up and can't resolve them.
+// Keep in step with RELEASE_AT in lib/release.ts (and the release date in the admin).
+const RELEASE_AT = Date.parse("2027-01-01T08:00:00+05:30");
+
 export function proxy(request: NextRequest) {
-  if (Date.now() < RELEASE_AT.getTime()) return NextResponse.next();
+  if (Date.now() < RELEASE_AT) return NextResponse.next();
   return NextResponse.redirect(new URL("/books/parai-isai-kalaignan", request.url), 307);
 }
 

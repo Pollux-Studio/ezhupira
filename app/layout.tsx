@@ -3,6 +3,7 @@ import { Anton, Caveat, Courier_Prime, Fraunces, Geist_Mono, IBM_Plex_Mono, JetB
 import localFont from "next/font/local";
 import "./globals.css";
 import { cn } from "@/lib/utils";
+import { LaunchVideo } from "@/components/launch-video";
 import { OpenInBrowser } from "@/components/open-in-browser";
 import { SignaturePreloader } from "@/components/signature-preloader";
 import { StretchyFooter } from "@/components/ui/stretchy-footer";
@@ -118,6 +119,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </div>
             <StretchyFooter windowScroll />
             <OpenInBrowser />
+            {/* From the release moment: the launch video pops up once per reader. */}
+            <LaunchVideo />
           </SessionProvider>
         </ThemeProvider>
         <Analytics />
