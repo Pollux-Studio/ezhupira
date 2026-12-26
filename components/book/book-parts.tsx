@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { sellsHere, type Book, type Publisher } from "@/lib/books";
+import { isPreorderTime, sellsHere, type Book, type Publisher } from "@/lib/books";
 import { cn } from "@/lib/utils";
 
 /**
@@ -95,10 +95,12 @@ export function PublisherBadge({ publisher, className }: { publisher: Publisher;
  * external store.
  */
 export function BuyButton({ book, className }: { book: Book; className?: string }) {
-  if (book.status === "upcoming" || sellsHere(book)) {
+  // Pre-order until the release time; then the store link (or our own checkout, once priced).
+  const preorder = isPreorderTime(book);
+  if (preorder || (book.status === "published" && sellsHere(book))) {
     return (
       <Link href={`/books/${book.slug}/preorder`} className={cn(buttonVariants({ size: "lg" }), "gap-1.5", className)}>
-        {book.status === "upcoming" ? "Pre-order" : "Buy now"}
+        {preorder ? "Pre-order" : "Buy now"}
       </Link>
     );
   }

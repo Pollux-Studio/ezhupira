@@ -9,6 +9,10 @@ Output: public/previews/<slug>/  00-cover.webp, 01.webp … NN.webp, end.webp
 
 Usage (needs:  pip install pymupdf pillow):
     python scripts/render-preview.py naan-yaar
+    python scripts/render-preview.py parai-isai-kalaignan
+
+Pages that aren't 5:8 (e.g. a 6×9 in book) are fitted to the page width and centred on
+white, so the flipbook keeps one shape for every book.
 """
 import os
 import sys
@@ -17,9 +21,7 @@ import pymupdf
 from PIL import Image, ImageDraw, ImageFont
 
 SLUG = sys.argv[1] if len(sys.argv) > 1 else "naan-yaar"
-PREVIEW_PAGES = 10
 SRC_PDF = f"content/books/{SLUG}.pdf"
-COVER = "public/Frame 6.jpg"
 OUT = f"public/previews/{SLUG}"
 W, H = 900, 1440  # 5:8, 2× display size
 FONT = "C:/Windows/Fonts/segoeui.ttf"
@@ -33,8 +35,20 @@ BOOKS = {
         "title_mallikai": "ehd; ahu;?",  # நான் யார்?
         "author_mallikai": "gpurhe;j;.n[",  # பிரசாந்த்.ஜெ
         "price": "Paperback · ₹118 + shipping",
+        "cover": "public/Frame 6.jpg",
+        "pages": 10,
+    },
+    "parai-isai-kalaignan": {
+        "title_mallikai": "giw ,irf; fiyQd;",  # பறை இசைக் கலைஞன்
+        "author_mallikai": "gpurhe;j;.n[",  # பிரசாந்த்.ஜெ
+        "price": "Hardcover · ₹411 + shipping",
+        "cover": "public/parai-cover.jpg",  # front of book-namya-poster.jpg (spine cropped off), 5:8
+        "pages": 11,
     },
 }
+META = BOOKS[SLUG]
+PREVIEW_PAGES = META["pages"]
+COVER = META["cover"]
 
 
 def font(path, size):
@@ -73,7 +87,7 @@ def centered(d, y, text, fnt, fill):
 def end_page(total_pages):
     """A neat closing page. The band at 74–87% of the height is left empty: the site puts
     a real, clickable buy button there (see components/book/book-flipbook.tsx)."""
-    meta = BOOKS.get(SLUG, {})
+    meta = META
     img = Image.new("RGB", (W, H), (255, 255, 255))
     d = ImageDraw.Draw(img)
 
@@ -89,7 +103,11 @@ def end_page(total_pages):
 
     # title + author (Mallikai)
     if meta.get("title_mallikai"):
-        centered(d, 330, meta["title_mallikai"], font(MALLIKAI, 124), INK)
+        # Long titles shrink to fit inside the frame (and sit a little lower to stay centred).
+        size = 124
+        while size > 60 and d.textlength(meta["title_mallikai"], font=font(MALLIKAI, size)) > W - 180:
+            size -= 4
+        centered(d, 330 + (124 - size) // 2, meta["title_mallikai"], font(MALLIKAI, size), INK)
     if meta.get("author_mallikai"):
         centered(d, 500, meta["author_mallikai"], font(MALLIKAI, 52), MUTED)
 
@@ -119,15 +137,37 @@ os.makedirs(OUT, exist_ok=True)
 for old in os.listdir(OUT):
     os.remove(os.path.join(OUT, old))
 
-cover = Image.open(COVER).convert("RGB").resize((W, H), Image.LANCZOS)
+def cover_fill(img):
+    """Crop to 5:8 from the centre, like the site's covers (object-cover), then scale."""
+    iw, ih = img.size
+    if iw / ih > W / H:
+        cw = round(ih * W / H)
+        img = img.crop(((iw - cw) // 2, 0, (iw - cw) // 2 + cw, ih))
+    else:
+        ch = round(iw * H / W)
+        img = img.crop((0, (ih - ch) // 2, iw, (ih - ch) // 2 + ch))
+    return img.resize((W, H), Image.LANCZOS)
+
+
+def on_page(img):
+    """Fit a page inside 900×1440 (keeping its shape) and centre it on white."""
+    iw, ih = img.size
+    scale = min(W / iw, H / ih)
+    img = img.resize((round(iw * scale), round(ih * scale)), Image.LANCZOS)
+    page = Image.new("RGB", (W, H), (255, 255, 255))
+    page.paste(img, ((W - img.width) // 2, (H - img.height) // 2))
+    return page
+
+
+cover = cover_fill(Image.open(COVER).convert("RGB"))
 save(cover, "00-cover.webp")
 
 doc = pymupdf.open(SRC_PDF)
 for i in range(min(PREVIEW_PAGES, doc.page_count)):
     page = doc[i]
-    zoom = W / page.rect.width
+    zoom = 2 * min(W / page.rect.width, H / page.rect.height)
     pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
-    img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples).resize((W, H), Image.LANCZOS)
+    img = on_page(Image.frombytes("RGB", (pix.width, pix.height), pix.samples))
     img = footer(watermark(img), f"Preview · page {i + 1} of {PREVIEW_PAGES}")
     save(img, f"{i + 1:02d}.webp")
 

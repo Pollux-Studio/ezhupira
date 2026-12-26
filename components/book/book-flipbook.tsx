@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { PageFlip } from "page-flip/dist/js/page-flip.module.js";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -24,7 +25,7 @@ export function BookFlipbook({
   /** Image URLs: cover first, then preview pages, then the end-of-preview page. */
   pages: string[];
   title: string;
-  /** Clickable button shown on the end-of-preview page (e.g. buy link). */
+  /** Clickable button shown on the end-of-preview page (e.g. buy link). Links to other sites open in a new tab. */
   endAction?: { href: string; label: string };
   className?: string;
 }) {
@@ -112,15 +113,21 @@ export function BookFlipbook({
         {/* The end page leaves room at the bottom for a real, clickable button. */}
         {endAction && atEnd && settled && (
           <div className="absolute inset-x-0 bottom-[13%] flex justify-center px-[12%]">
-            <a
-              href={endAction.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(buttonVariants({ size: "lg" }), "w-full gap-1.5 shadow-lg")}
-            >
-              {endAction.label}
-              <ArrowUpRight aria-hidden />
-            </a>
+            {/^https?:/.test(endAction.href) ? (
+              <a
+                href={endAction.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(buttonVariants({ size: "lg" }), "w-full gap-1.5 shadow-lg")}
+              >
+                {endAction.label}
+                <ArrowUpRight aria-hidden />
+              </a>
+            ) : (
+              <Link href={endAction.href} className={cn(buttonVariants({ size: "lg" }), "w-full gap-1.5 shadow-lg")}>
+                {endAction.label}
+              </Link>
+            )}
           </div>
         )}
       </div>

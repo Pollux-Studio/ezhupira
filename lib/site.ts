@@ -51,19 +51,26 @@ export const AUTHOR = {
 export const abs = (path: string) => `${SITE_URL}${encodeURI(path.startsWith("/") ? path : `/${path}`)}`;
 
 /** Romanised book title for English searches, keyed by slug. */
-const TITLE_LATIN: Record<string, string> = { "naan-yaar": "Naan Yaar?" };
+const TITLE_LATIN: Record<string, string> = { "naan-yaar": "Naan Yaar?", "parai-isai-kalaignan": "Parai Isai Kalaignan" };
 export const bookTitleLatin = (book: Book) => TITLE_LATIN[book.slug];
 
 /** English blurbs for when the site is switched to English, keyed by slug. */
 const DESCRIPTION_EN: Record<string, string> = {
   "naan-yaar":
     "'Naan Yaar?' (Who am I?) is not just a collection of poems. It is a collection of the unanswered questions every person searches for within themselves!",
+  "parai-isai-kalaignan":
+    "Everyone hears the parai. Few ever look at the man who plays it. Has the parai grown, and has the artist truly lived?",
 };
 
 /** English for Tamil words the admin uses in highlights and details (e.g. the genre). */
 const TERMS_EN: Record<string, string> = { "கவிதைத் தொகுப்பு": "Poetry collection" };
 /** A highlight or detail value in English; values with no translation are returned as they are. */
 export const englishTerm = (value: string) => TERMS_EN[value] ?? value;
+
+/** A book's genre from its details (set in the admin). */
+const bookGenre = (book: Book) => book.details?.find((d) => d.label === "Genre")?.value ?? "";
+/** Poetry books get poetry wording in titles and search markup; the others don't. */
+export const isPoetry = (book: Book) => bookGenre(book).includes("கவிதை") || /poetry/i.test(bookGenre(book));
 
 /** A book's title, author and blurb in English (falls back to the Tamil where there's none). */
 export const bookEnglish = (book: Book) => ({
@@ -137,8 +144,10 @@ export function bookLd(book: Book, reviews?: BookReviews | null) {
     publisher: book.publisher ? { "@type": "Organization", name: book.publisher.name, url: book.publisher.url } : { "@id": ORG_ID },
     brand: { "@id": ORG_ID },
     inLanguage: "ta",
-    genre: "Poetry",
-    bookFormat: "https://schema.org/Paperback",
+    genre: isPoetry(book) ? "Poetry" : englishTerm(bookGenre(book)) || undefined,
+    bookFormat: /hard/i.test(book.details?.find((d) => d.label === "Format")?.value ?? "")
+      ? "https://schema.org/Hardcover"
+      : "https://schema.org/Paperback",
     numberOfPages: pages ? Number(pages) : undefined,
     datePublished: book.year,
     offers:

@@ -18,8 +18,6 @@ const nextConfig: NextConfig = {
     return [
       // The announcement page's first address.
       { source: "/kalaimagal", destination: "/parai-isai-kalaignan", permanent: true },
-      // The upcoming book's page is its announcement page (its checkout stays at /books/…/preorder).
-      { source: "/books/parai-isai-kalaignan", destination: "/parai-isai-kalaignan", permanent: false },
     ];
   },
 };

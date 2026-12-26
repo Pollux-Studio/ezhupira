@@ -17,9 +17,9 @@ import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { JsonLd } from "@/components/json-ld";
-import { formatPrice, isTestBook, type Book } from "@/lib/books";
+import { formatPrice, isPreorderTime, isTestBook, type Book } from "@/lib/books";
 import { getBook, getBookReviews, getBooks } from "@/lib/catalog";
-import { AUTHOR, bookEnglish, bookLd, bookTitleLatin, breadcrumbLd, englishTerm } from "@/lib/site";
+import { AUTHOR, bookEnglish, bookLd, bookTitleLatin, breadcrumbLd, englishTerm, isPoetry } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { MonoRupee } from "@/components/mono-rupee";
 import { Localized } from "@/components/localized-text";
@@ -36,13 +36,14 @@ export async function generateMetadata({
   const book = await getBook(slug);
   if (!book) return {};
   const latin = bookTitleLatin(book);
-  const title = `${book.title}${latin ? ` (${latin})` : ""} by ${AUTHOR.name} · Tamil poetry book`;
+  const poetry = isPoetry(book);
+  const title = `${book.title}${latin ? ` (${latin})` : ""} by ${AUTHOR.name} · Tamil ${poetry ? "poetry book" : "book"}`;
   const description = `${book.description} ${[book.price && `${formatPrice(book.price)}.`, "Read a free preview and buy online."].filter(Boolean).join(" ")}`;
   const path = `/books/${book.slug}`;
   return {
     title,
     description,
-    keywords: [book.title, latin, book.author, AUTHOR.name, "Tamil poetry book", "கவிதைத் தொகுப்பு", "buy Tamil book online"].filter(
+    keywords: [book.title, latin, book.author, AUTHOR.name, ...(poetry ? ["Tamil poetry book", "கவிதைத் தொகுப்பு"] : ["Tamil book"]), "buy Tamil book online"].filter(
       (k): k is string => Boolean(k),
     ),
     alternates: { canonical: path },
@@ -55,7 +56,7 @@ export async function generateMetadata({
       description,
       authors: [AUTHOR.url],
       releaseDate: book.year,
-      tags: ["Tamil", "Poetry", "கவிதை"],
+      tags: poetry ? ["Tamil", "Poetry", "கவிதை"] : ["Tamil"],
     },
     twitter: { card: "summary_large_image", title, description },
   };
@@ -146,13 +147,16 @@ export default async function BookPage({ params }: PageProps<"/books/[slug]">) {
                 <BookFlipbook
                   pages={book.preview}
                   title={book.title}
+                  // Same as the buy button: pre-order while the book is upcoming, then the store.
                   endAction={
-                    book.buyUrl
-                      ? {
-                          href: book.buyUrl,
-                          label: book.buyLabel ?? "Buy the book",
-                        }
-                      : undefined
+                    isPreorderTime(book)
+                      ? { href: `/books/${book.slug}/preorder`, label: "Pre-order" }
+                      : book.buyUrl
+                        ? {
+                            href: book.buyUrl,
+                            label: book.buyLabel ?? "Buy the book",
+                          }
+                        : undefined
                   }
                 />
               ) : (
@@ -174,7 +178,7 @@ export default async function BookPage({ params }: PageProps<"/books/[slug]">) {
                 <header className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">{book.year}</Badge>
-                    {book.status === "upcoming" && <Badge>Coming soon</Badge>}
+                    {isPreorderTime(book) && <Badge>Coming soon</Badge>}
                   </div>
                   <h1 className="text-4xl leading-tight sm:text-5xl">
                     <Localized

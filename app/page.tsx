@@ -12,7 +12,7 @@ import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatPrice, isTestBook, nextUpcoming, openPreorder, type Book } from "@/lib/books";
+import { formatPrice, isReleased, isTestBook, nextUpcoming, openPreorder, type Book } from "@/lib/books";
 import { getBooks } from "@/lib/catalog";
 import { releaseLabel } from "@/lib/release";
 import { cn } from "@/lib/utils";
@@ -104,9 +104,13 @@ export default async function HomePage() {
   const published = books.filter((b) => b.status === "published");
   const upcoming = nextUpcoming(books);
   const preorder = openPreorder(books);
-  // Test books are listed whatever their status, so the pre-order one can be reached too.
-  const listed = books.filter((b) => b.status === "published" || isTestBook(b));
+  // Test books are listed whatever their status, so the pre-order one can be reached too. An
+  // upcoming book gets a card once it has a preview to read (its button says Pre-order).
+  const listed = books.filter((b) => b.status === "published" || isTestBook(b) || (b.status === "upcoming" && !!b.preview));
   const release = releaseLabel(upcoming?.releaseAt);
+  // Past its release time (before the admin sets it to Published): "Out now" and a link to its
+  // details page instead of the countdown and pre-order button.
+  const out = upcoming && isReleased(upcoming) ? upcoming : undefined;
   const real = books.filter((b) => !isTestBook(b));
 
   return (
@@ -130,7 +134,7 @@ export default async function HomePage() {
 
           {/* Solid backing so the text stays readable over the noise */}
           <div className="space-y-2 border bg-background px-6 py-4">
-            <p className="text-sm font-medium text-primary">Next release</p>
+            <p className="text-sm font-medium text-primary">{out ? "New release" : "Next release"}</p>
             {/* The next book's logo; any other upcoming book falls back to the plain heading. */}
             {upcoming?.slug === "parai-isai-kalaignan" ? (
               <h1 className="py-2">
@@ -139,14 +143,24 @@ export default async function HomePage() {
             ) : (
               <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Books by Prasanth</h1>
             )}
-            <p className="text-muted-foreground">{release}</p>
+            <p className="text-muted-foreground">{out ? "Out now" : release}</p>
           </div>
 
-          <HeroClock target={upcoming?.releaseAt} />
+          {!out && <HeroClock target={upcoming?.releaseAt} />}
 
           {/* Inverted colours so the button stands out from the red noise. It opens the upcoming
               book's page, where the pre-order button is; with none open yet, it just says so. */}
-          {preorder ? (
+          {out ? (
+            <Link
+              href={`/books/${out.slug}`}
+              className={cn(
+                buttonVariants({ size: "lg" }),
+                "h-11 bg-foreground px-8 text-base text-background hover:bg-foreground/90"
+              )}
+            >
+              Get your copy
+            </Link>
+          ) : preorder ? (
             <Link
               href={preorder.slug === "parai-isai-kalaignan" ? "/parai-isai-kalaignan" : `/books/${preorder.slug}`}
               className={cn(

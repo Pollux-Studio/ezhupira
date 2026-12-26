@@ -131,6 +131,17 @@ export const canOrder = (book: Book, e: BookEdition) => (book.status === "upcomi
 /** Sold through Ezhupira's own checkout (open, with at least one edition priced here). */
 export const sellsHere = (book: Book) => !!book.preorderOpen && !!book.editions?.some(soldHere);
 
+/**
+ * Out yet? Published, or its release time has passed. An upcoming book switches from pre-order to
+ * its store link (e.g. Pothi) at the release time on its own, before the admin sets it to Published.
+ * Pages are rebuilt at most a minute after a visit, so the switch shows within about a minute.
+ */
+export const isReleased = (book: Pick<Book, "status" | "releaseAt">, now = Date.now()) =>
+  book.status === "published" || (!!book.releaseAt && new Date(book.releaseAt).getTime() <= now);
+
+/** Taking pre-orders on the site: upcoming and not released yet. */
+export const isPreorderTime = (book: Pick<Book, "status" | "releaseAt">) => book.status === "upcoming" && !isReleased(book);
+
 /** Dummy products for testing payments (slug starts with "test-"); kept out of search and the FAQ. */
 export const isTestBook = (book: Pick<Book, "slug">) => book.slug.startsWith("test-");
 
