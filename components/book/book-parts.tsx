@@ -2,7 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { isPreorderTime, sellsHere, type Book, type Publisher } from "@/lib/books";
+import { AmazonSmile } from "@/components/ui/svgs/amazon-smile";
+import { isAmazonUrl, isPreorderTime, sellsHere, type Book, type Publisher } from "@/lib/books";
 import { cn } from "@/lib/utils";
 
 /**
@@ -112,6 +113,7 @@ export function BuyButton({ book, className }: { book: Book; className?: string 
       rel="noopener noreferrer"
       className={cn(buttonVariants({ size: "lg" }), "gap-1.5", className)}
     >
+      {isAmazonUrl(book.buyUrl) && <AmazonSmile fill="currentColor" className="h-4 w-auto translate-y-0.5" />}
       {book.buyLabel ?? "Buy now"}
       <ArrowUpRight aria-hidden />
     </a>

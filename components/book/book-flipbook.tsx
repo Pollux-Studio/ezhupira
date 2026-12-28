@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { PageFlip } from "page-flip/dist/js/page-flip.module.js";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { AmazonSmile } from "@/components/ui/svgs/amazon-smile";
+import { isAmazonUrl } from "@/lib/books";
 import { cn } from "@/lib/utils";
 
 /**
@@ -120,6 +122,7 @@ export function BookFlipbook({
                 rel="noopener noreferrer"
                 className={cn(buttonVariants({ size: "lg" }), "w-full gap-1.5 shadow-lg")}
               >
+                {isAmazonUrl(endAction.href) && <AmazonSmile fill="currentColor" className="h-4 w-auto translate-y-0.5" />}
                 {endAction.label}
                 <ArrowUpRight aria-hidden />
               </a>

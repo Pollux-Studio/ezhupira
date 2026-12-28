@@ -142,6 +142,9 @@ export const isReleased = (book: Pick<Book, "status" | "releaseAt">, now = Date.
 /** Taking pre-orders on the site: upcoming and not released yet. */
 export const isPreorderTime = (book: Pick<Book, "status" | "releaseAt">) => book.status === "upcoming" && !isReleased(book);
 
+/** An Amazon store link (amazon.in or an amzn.in short link): its buttons carry Amazon's smile. */
+export const isAmazonUrl = (url?: string) => !!url && /^https?:\/\/([^/]+\.)?(amazon\.[a-z.]+|amzn\.[a-z]+)\//i.test(url);
+
 /** Dummy products for testing payments (slug starts with "test-"); kept out of search and the FAQ. */
 export const isTestBook = (book: Pick<Book, "slug">) => book.slug.startsWith("test-");
 

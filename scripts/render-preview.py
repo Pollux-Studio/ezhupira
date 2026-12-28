@@ -41,7 +41,7 @@ BOOKS = {
     "parai-isai-kalaignan": {
         "title_mallikai": "giw ,irf; fiyQd;",  # பறை இசைக் கலைஞன்
         "author_mallikai": "gpurhe;j;.n[",  # பிரசாந்த்.ஜெ
-        "price": "Hardcover · ₹411 + shipping",
+        "price": "Paperback · ₹650 on Amazon",
         "cover": "public/parai-cover.jpg",  # front of book-namya-poster.jpg (spine cropped off), 5:8
         "pages": 11,
     },
